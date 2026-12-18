@@ -41,12 +41,12 @@ import {
 } from '../components/ArlenIcons';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
-import { Image as ExpoImage } from 'expo-image';
+import { Image as ExpoImage } from 'react-native';
 import * as MediaLibrary from 'expo-media-library';
 import { AttachGlassMenu, type AttachGlassMenuProps } from '../components/AttachGlassMenu';
 import * as Clipboard from 'expo-clipboard';
 import * as Speech from 'expo-speech';
-import * as Haptics from 'expo-haptics';
+import * as Haptics from '../native/haptics';
 import { SvgXml } from 'react-native-svg';
 import { CONNECTOR_SVGS, type ConnectorId } from '../components/connectorLogos';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

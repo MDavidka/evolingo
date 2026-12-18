@@ -1,7 +1,7 @@
 import React from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import * as Haptics from 'expo-haptics';
+import { LinearGradient } from 'react-native-linear-gradient';
+import * as Haptics from '../native/haptics';
 import Svg, {
   Defs,
   LinearGradient as SvgLinearGradient,
@@ -9,7 +9,7 @@ import Svg, {
   Stop,
 } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Image } from 'expo-image';
+import { Image } from 'react-native';
 
 const GRAIN_ASSET = require('../../assets/login-grain.png') as number;
 

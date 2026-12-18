@@ -1,4 +1,4 @@
-import * as Haptics from 'expo-haptics';
+import * as Haptics from '../native/haptics';
 import { Platform } from 'react-native';
 
 export type HapticsProfile = 'subtle' | 'balanced' | 'crisp';

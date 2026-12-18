@@ -1,7 +1,7 @@
-import * as Haptics from 'expo-haptics';
-import { Image as ExpoImage } from 'expo-image';
+import * as Haptics from '../native/haptics';
+import { Image as ExpoImage } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { LinearGradient } from 'expo-linear-gradient';
+import { LinearGradient } from 'react-native-linear-gradient';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,

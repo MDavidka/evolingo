@@ -13,7 +13,7 @@ import {
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import Svg, { Circle, Defs, LinearGradient as SvgLinearGradient, Stop } from 'react-native-svg';
-import * as Haptics from 'expo-haptics';
+import * as Haptics from '../native/haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ARLEN_ICON_STROKE,
   ArlenCalendarIcon,

@@ -9,13 +9,13 @@ import {
   ViewProps,
   ViewStyle,
 } from 'react-native';
-import { BlurView } from 'expo-blur';
+import { BlurView } from '../native/glassEffect';
 import {
   GlassContainer,
   GlassView,
   isGlassEffectAPIAvailable,
   isLiquidGlassAvailable,
-} from 'expo-glass-effect';
+} from '../native/glassEffect';
 import { EvoTheme } from '../theme/tokens';
 
 type GlassSurfaceProps = ViewProps & {

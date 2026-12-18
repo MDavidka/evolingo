@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Haptics from 'expo-haptics';
+import * as Haptics from '../native/haptics';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Image,

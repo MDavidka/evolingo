@@ -1,4 +1,4 @@
-import * as Haptics from 'expo-haptics';
+import * as Haptics from '../native/haptics';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Modal,

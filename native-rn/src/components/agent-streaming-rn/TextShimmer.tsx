@@ -11,7 +11,7 @@ import {
   UIManager,
   View,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { LinearGradient } from 'react-native-linear-gradient';
 import { useReducedMotion } from 'react-native-reanimated';
 
 const HAS_MASKED_VIEW =

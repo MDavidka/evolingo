@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { Platform, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
-import { BlurView } from 'expo-blur';
-import { LinearGradient } from 'expo-linear-gradient';
+import { BlurView } from '../native/glassEffect';
+import { LinearGradient } from 'react-native-linear-gradient';
 
 interface EdgeBlurFadeProps {
   edge: 'top' | 'bottom';

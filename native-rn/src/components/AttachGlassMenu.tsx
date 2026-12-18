@@ -9,10 +9,10 @@ import {
   View,
   type ViewStyle,
 } from 'react-native';
-import { BlurView } from 'expo-blur';
-import * as Haptics from 'expo-haptics';
-import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
+import { BlurView } from '../native/glassEffect';
+import * as Haptics from '../native/haptics';
+import { Image } from 'react-native';
+import { LinearGradient } from 'react-native-linear-gradient';
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
