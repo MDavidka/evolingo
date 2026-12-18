@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Evölingo",
+    "name": "Arlen",
     "slug": "evolingo",
     "version": "1.1.0",
     "orientation": "portrait",
@@ -11,8 +11,30 @@
       "bundleIdentifier": "com.example.evolingo",
       "buildNumber": "72",
       "infoPlist": {
-        "UIBackgroundModes": ["audio"]
+        "UIBackgroundModes": [
+          "audio"
+        ]
       }
-    }
+    },
+    "plugins": [
+      "expo-image",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Allow Arlen to take a photo to attach to your chat.",
+          "photosPermission": "Allow Arlen to access your photos to attach them to your chat."
+        }
+      ],
+      "expo-media-library",
+      "expo-sharing",
+      "expo-status-bar",
+      "expo-speech-recognition"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "54777cd7-be9b-49c7-8585-af09b44c63a2"
+      }
+    },
+    "owner": "767mdavid"
   }
 }

@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import {
-  View,
   TextInput,
   TouchableOpacity,
   StyleSheet,
 } from 'react-native';
-import { Search, X } from 'lucide-react-native';
+import { ARLEN_ICON_STROKE, ArlenCloseIcon, ArlenSearchIcon } from './ArlenIcons';
 import { EvoTheme } from '../theme/tokens';
+import { GlassSurface } from './glass';
 
 interface LiquidGlassSearchFieldProps {
   value: string;
@@ -22,11 +22,15 @@ export const LiquidGlassSearchField: React.FC<LiquidGlassSearchFieldProps> = ({
   const [focused, setFocused] = useState(false);
 
   return (
-    <View style={[styles.container, focused && styles.containerFocused]}>
-      <Search
+    <GlassSurface
+      glassStyle="regular"
+      intensity={28}
+      style={[styles.container, focused && styles.containerFocused]}
+    >
+      <ArlenSearchIcon
         size={19}
         color={EvoTheme.colors.secondary}
-        strokeWidth={1.85}
+        strokeWidth={ARLEN_ICON_STROKE}
         style={styles.searchIcon}
       />
       <TextInput
@@ -48,10 +52,10 @@ export const LiquidGlassSearchField: React.FC<LiquidGlassSearchFieldProps> = ({
           accessibilityRole="button"
           accessibilityLabel="Keresés törlése"
         >
-          <X size={16} color={EvoTheme.colors.secondary} />
+          <ArlenCloseIcon size={16} color={EvoTheme.colors.secondary} strokeWidth={ARLEN_ICON_STROKE} />
         </TouchableOpacity>
       )}
-    </View>
+    </GlassSurface>
   );
 };
 
@@ -59,15 +63,11 @@ const styles = StyleSheet.create({
   container: {
     minHeight: 50,
     borderRadius: EvoTheme.radius.searchField,
-    backgroundColor: EvoTheme.colors.surfaceAlt,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: EvoTheme.colors.line,
     paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',
   },
   containerFocused: {
-    backgroundColor: '#FFFFFF',
     borderColor: EvoTheme.colors.lineStrong,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 2 },

@@ -1,32 +1,35 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  View,
-  Text,
-  TouchableOpacity,
+  Pressable,
   ScrollView,
+  Share,
   StyleSheet,
-  Switch,
-  Alert,
-  Platform,
+  Text,
+  TextInput,
+  View,
 } from 'react-native';
-import {
-  ChevronLeft,
-  ChevronRight,
-  Camera,
-  Bell,
-  Sparkles,
-  ShieldCheck,
-  Cpu,
-  Database,
-  Info,
-  Check,
-  Volume2,
-  Trash2,
-} from 'lucide-react-native';
+import { showActions } from '../components/action-sheet';
+import { ARLEN_ICON_STROKE,
+  ArlenBackIcon,
+  ArlenCheckIcon,
+  ArlenChevronRightIcon,
+  ArlenCloseIcon,
+  ArlenConnectorsIcon,
+  ArlenGlobeIcon,
+  ArlenInfoIcon,
+  ArlenKeyIcon,
+  ArlenLogoutIcon,
+  ArlenRefreshIcon,
+  ArlenShareIcon,
+  ArlenSlidersIcon,
+  ArlenTrashIcon,
+  ArlenVibrateIcon,
+} from '../components/ArlenIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { EvoTheme } from '../theme/tokens';
+import { ArlenSwitch } from '../components/ArlenSwitch';
 
 interface ProfileScreenProps {
   onBack: () => void;
@@ -36,43 +39,117 @@ interface ProfileScreenProps {
   onChangeHaptics: (value: boolean) => void;
   userName?: string;
   onUpdateUserName?: (name: string) => void;
+  onOpenConnectors?: () => void;
+  onLogout?: () => void;
 }
+
+const PROVIDERS = ['OpenRouter', 'Anthropic', 'OpenAI', 'Gemini', 'Cloudflare AI Gateway'] as const;
+const LANGS = [
+  { id: 'en', label: 'English' },
+  { id: 'hu', label: 'Magyar' },
+  { id: 'ro', label: 'Română' },
+] as const;
+
+const PERSONALITIES = ['Friendly', 'Professional', 'Concise'] as const;
+type Personality = (typeof PERSONALITIES)[number];
+type SettingsSubView = 'root' | 'personalization' | 'models';
+
+const DANGER_RED = '#C93B2B';
+const INK = '#101010';
+const SECONDARY = '#6E6E73';
+const SURFACE = '#F7F7F8';
+const DIVIDER = '#ECECEF';
 
 export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   onBack,
   photoUri,
   onChangePhoto,
-  userName = 'David Miller',
+  userName = 'Dávid Márton',
   onUpdateUserName,
   hapticsEnabled,
   onChangeHaptics,
+  onOpenConnectors,
+  onLogout,
 }) => {
   const insets = useSafeAreaInsets();
+  const [subView, setSubView] = useState<SettingsSubView>('root');
   const [displayName, setDisplayName] = useState(userName);
-  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
-  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [editingName, setEditingName] = useState(false);
+  const [draftName, setDraftName] = useState(userName);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
-  const handleEditName = () => {
-    Alert.prompt
-      ? Alert.prompt(
-          'Edit Display Name',
-          'Enter your new profile name:',
-          [
-            { text: 'Cancel', style: 'cancel' },
-            {
-              text: 'Save',
-              onPress: (text?: string) => {
-                if (text && text.trim()) {
-                  setDisplayName(text.trim());
-                  onUpdateUserName?.(text.trim());
-                }
-              },
-            },
-          ],
-          'plain-text',
-          displayName
-        )
-      : Alert.alert('Edit Name', 'Profile name updated to: ' + displayName);
+  const [personality, setPersonality] = useState<Personality>('Friendly');
+  const [systemPrompt, setSystemPrompt] = useState('');
+  const [memoryFacts, setMemoryFacts] = useState<string[]>([]);
+  const [memoryDraft, setMemoryDraft] = useState('');
+
+  const [langCode, setLangCode] = useState('en');
+  const [byok, setByok] = useState<Record<string, string>>({});
+  const [byokProvider, setByokProvider] = useState<string | null>(null);
+  const [byokDraft, setByokDraft] = useState('');
+  const [healthText, setHealthText] = useState<string | null>(null);
+
+  useEffect(() => {
+    setDisplayName(userName);
+  }, [userName]);
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const pairs = await AsyncStorage.multiGet([
+          'evolingo_lang',
+          'evolingo_byok',
+          'evolingo_memory',
+          'evolingo_system_prompt',
+          'evolingo_personality',
+        ]);
+        const map = Object.fromEntries(pairs);
+        if (map.evolingo_lang) setLangCode(map.evolingo_lang);
+        if (map.evolingo_byok) setByok(JSON.parse(map.evolingo_byok) as Record<string, string>);
+        if (map.evolingo_memory) setMemoryFacts(JSON.parse(map.evolingo_memory) as string[]);
+        if (map.evolingo_system_prompt) setSystemPrompt(map.evolingo_system_prompt);
+        if (
+          map.evolingo_personality &&
+          (PERSONALITIES as readonly string[]).includes(map.evolingo_personality)
+        ) {
+          setPersonality(map.evolingo_personality as Personality);
+        }
+      } catch {
+        // Ignore storage read errors and keep defaults.
+      }
+    };
+    void load();
+  }, []);
+
+  const persist = (key: string, value: string) => {
+    AsyncStorage.setItem(key, value).catch(() => {});
+  };
+
+  const initials =
+    displayName
+      .split(' ')
+      .filter(Boolean)
+      .map((n) => n[0])
+      .join('')
+      .slice(0, 2)
+      .toUpperCase() || 'AR';
+
+  const saveName = () => {
+    const trimmed = draftName.trim();
+    if (trimmed) {
+      setDisplayName(trimmed);
+      onUpdateUserName?.(trimmed);
+      AsyncStorage.getItem('evolingo_onboard_profile')
+        .then((raw) => {
+          const profile = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+          return AsyncStorage.setItem(
+            'evolingo_onboard_profile',
+            JSON.stringify({ ...profile, name: trimmed })
+          );
+        })
+        .catch(() => {});
+    }
+    setEditingName(false);
   };
 
   const chooseProfilePhoto = async () => {
@@ -83,14 +160,72 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         aspect: [1, 1],
         quality: 0.8,
       });
-      if (!result.canceled) onChangePhoto(result.assets[0].uri);
+      if (!result.canceled) {
+        onChangePhoto(result.assets[0].uri);
+        setStatusMessage(null);
+      }
     } catch {
-      Alert.alert('Photo unavailable', 'Try choosing the photo again.');
+      setStatusMessage('Photo unavailable. Try choosing the photo again.');
+    }
+  };
+
+  const chooseLanguage = () => {
+    showActions('Language', 'Choose display language', [
+      ...LANGS.map((l) => ({
+        text: langCode === l.id ? `${l.label} ✓` : l.label,
+        onPress: () => {
+          setLangCode(l.id);
+          persist('evolingo_lang', l.id);
+          setStatusMessage(`Language set to ${l.label}.`);
+        },
+      })),
+      { text: 'Cancel', style: 'cancel' as const },
+    ]);
+  };
+
+  const saveByok = () => {
+    if (!byokProvider || !byokDraft.trim()) return;
+    const next = { ...byok, [byokProvider]: byokDraft.trim() };
+    setByok(next);
+    persist('evolingo_byok', JSON.stringify(next));
+    setByokDraft('');
+    setByokProvider(null);
+    setStatusMessage(`Key saved for ${byokProvider}.`);
+  };
+
+  const checkHealth = async () => {
+    setHealthText('Checking api.sycord.site…');
+    const start = Date.now();
+    try {
+      const res = await fetch('https://api.sycord.site/', { method: 'GET' });
+      setHealthText(`api.sycord.site · ${res.status} · ${Date.now() - start}ms`);
+    } catch {
+      setHealthText(`api.sycord.site unreachable · ${Date.now() - start}ms`);
+    }
+  };
+
+  const addMemoryFact = () => {
+    const text = memoryDraft.trim();
+    if (!text) return;
+    const next = [...memoryFacts, text];
+    setMemoryFacts(next);
+    persist('evolingo_memory', JSON.stringify(next));
+    setMemoryDraft('');
+  };
+
+  const exportMyData = async () => {
+    try {
+      const keys = await AsyncStorage.getAllKeys();
+      const pairs = await AsyncStorage.multiGet(keys.filter((k) => k.startsWith('evolingo')));
+      const data = Object.fromEntries(pairs);
+      await Share.share({ message: JSON.stringify(data, null, 2).slice(0, 12000) });
+    } catch {
+      setStatusMessage('Export unavailable here.');
     }
   };
 
   const handleClearCache = () => {
-    Alert.alert('Clear image cache?', 'Images will be reloaded when needed.', [
+    showActions('Clear image cache?', 'Cached images will reload when needed.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Clear Cache',
@@ -99,233 +234,535 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           try {
             if (!(await Image.clearDiskCache())) throw new Error('Cache unavailable');
             await Image.clearMemoryCache();
-            Alert.alert('Image cache cleared');
+            setStatusMessage('Image cache cleared.');
           } catch {
-            Alert.alert('Could not clear the image cache', 'Try again.');
+            setStatusMessage('Could not clear image cache.');
           }
         },
       },
     ]);
   };
 
+  const deleteLocalData = () => {
+    showActions(
+      'Delete local data?',
+      'Chats, projects, and preferences stored on this device will be cleared.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await AsyncStorage.clear();
+            } catch {}
+            setStatusMessage('Local data cleared.');
+          },
+        },
+      ]
+    );
+  };
+
+  const handleLogout = () => {
+    showActions(
+      'Log out?',
+      'You will return to the welcome screen. Your chats, projects and sessions on this device stay saved.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Log out',
+          style: 'destructive',
+          onPress: () => onLogout?.(),
+        },
+      ]
+    );
+  };
+
+  const handleAbout = () => {
+    showActions('About Arlen', 'Arlen for iOS, version 1.0.', [{ text: 'Done', style: 'cancel' }]);
+  };
+
+  const savedKeyCount = Object.values(byok).filter(Boolean).length;
+  const currentLangLabel = LANGS.find((l) => l.id === langCode)?.label ?? 'English';
+  const headerTitle =
+    subView === 'personalization'
+      ? 'Personalization'
+      : subView === 'models'
+        ? 'Models & API Keys'
+        : 'Settings';
+
   return (
     <View style={styles.container}>
-      {/* Top Header with Back Navigation */}
-      <View style={[styles.header, { paddingTop: Math.max(insets.top, 58) }]}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={onBack}
-          activeOpacity={0.7}
-          accessibilityRole="button"
-          accessibilityLabel="Back to chat"
-        >
-          <ChevronLeft size={24} color={EvoTheme.colors.ink} strokeWidth={2.2} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Profile & Settings</Text>
-        <View style={styles.headerSpacer} />
+      <View style={styles.header}>
+        {subView === 'root' ? (
+          <Pressable
+            onPress={onBack}
+            style={({ pressed }) => [styles.circleHit, pressed && styles.pressed]}
+            accessibilityRole="button"
+            accessibilityLabel="Close settings"
+          >
+            <View style={styles.circleButton}>
+              <ArlenCloseIcon size={16} color={INK} strokeWidth={ARLEN_ICON_STROKE} />
+            </View>
+          </Pressable>
+        ) : (
+          <Pressable
+            onPress={() => setSubView('root')}
+            style={({ pressed }) => [styles.circleHit, pressed && styles.pressed]}
+            accessibilityRole="button"
+            accessibilityLabel="Back to settings"
+          >
+            <View style={styles.circleButton}>
+              <ArlenBackIcon size={18} color={INK} strokeWidth={ARLEN_ICON_STROKE} />
+            </View>
+          </Pressable>
+        )}
+
+        <Text style={styles.headerTitle}>{headerTitle}</Text>
+
+        {subView === 'root' ? (
+          <Pressable
+            onPress={handleAbout}
+            style={({ pressed }) => [styles.circleHit, pressed && styles.pressed]}
+            accessibilityRole="button"
+            accessibilityLabel="About Arlen"
+          >
+            <View style={styles.circleButton}>
+              <ArlenInfoIcon size={18} color={INK} strokeWidth={ARLEN_ICON_STROKE} />
+            </View>
+          </Pressable>
+        ) : (
+          <View style={styles.circleHit} />
+        )}
       </View>
 
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={[
-          styles.scrollContent,
-          { paddingBottom: Math.max(insets.bottom + 24, 40) },
-        ]}
+        contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
-        {/* User Hero Card */}
-        <View style={styles.heroCard}>
-          <View style={styles.avatarWrap}>
-            <View style={styles.avatar}>
-              {photoUri ? (
-                <Image source={photoUri} style={styles.avatar} contentFit="cover" cachePolicy="memory-disk" transition={120} />
+        {statusMessage && (
+          <Text style={styles.statusMessage} accessibilityLiveRegion="polite">
+            {statusMessage}
+          </Text>
+        )}
+
+        {subView === 'root' && (
+          <>
+            <View style={styles.group}>
+              {editingName ? (
+                <View style={styles.profileRow}>
+                  <Pressable
+                    onPress={chooseProfilePhoto}
+                    style={({ pressed }) => pressed && styles.pressed}
+                    accessibilityRole="button"
+                    accessibilityLabel="Change profile photo"
+                  >
+                    {photoUri ? (
+                      <Image
+                        source={photoUri}
+                        style={styles.avatar}
+                        contentFit="cover"
+                        cachePolicy="memory-disk"
+                        transition={120}
+                      />
+                    ) : (
+                      <View style={styles.avatarFallback}>
+                        <Text style={styles.avatarInitials}>{initials}</Text>
+                      </View>
+                    )}
+                  </Pressable>
+                  <TextInput
+                    style={styles.nameInput}
+                    value={draftName}
+                    onChangeText={setDraftName}
+                    autoFocus
+                    returnKeyType="done"
+                    onSubmitEditing={saveName}
+                    accessibilityLabel="Display name"
+                  />
+                  <Pressable
+                    onPress={saveName}
+                    hitSlop={10}
+                    accessibilityRole="button"
+                    accessibilityLabel="Save display name"
+                  >
+                    <Text style={styles.inlineSave}>Save</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => setEditingName(false)}
+                    hitSlop={10}
+                    accessibilityRole="button"
+                    accessibilityLabel="Cancel editing display name"
+                  >
+                    <Text style={styles.inlineCancel}>Cancel</Text>
+                  </Pressable>
+                </View>
               ) : (
-              <Text style={styles.avatarInitials}>
-                {displayName
-                  .split(' ')
-                  .map((n) => n[0])
-                  .join('')
-                  .slice(0, 2)
-                  .toUpperCase() || 'DM'}
-              </Text>
+                <View style={styles.profileRow}>
+                  <Pressable
+                    onPress={chooseProfilePhoto}
+                    style={({ pressed }) => pressed && styles.pressed}
+                    accessibilityRole="button"
+                    accessibilityLabel="Change profile photo"
+                  >
+                    {photoUri ? (
+                      <Image
+                        source={photoUri}
+                        style={styles.avatar}
+                        contentFit="cover"
+                        cachePolicy="memory-disk"
+                        transition={120}
+                      />
+                    ) : (
+                      <View style={styles.avatarFallback}>
+                        <Text style={styles.avatarInitials}>{initials}</Text>
+                      </View>
+                    )}
+                  </Pressable>
+                  <Pressable
+                    onPress={() => {
+                      setDraftName(displayName);
+                      setEditingName(true);
+                    }}
+                    style={({ pressed }) => [styles.profileTextPress, pressed && styles.rowPressed]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Edit profile name ${displayName}`}
+                  >
+                    <View style={styles.profileMeta}>
+                      <Text style={styles.profileName} numberOfLines={1}>
+                        {displayName}
+                      </Text>
+                      <Text style={styles.profileSub}>Personal workspace</Text>
+                    </View>
+                    <ArlenChevronRightIcon size={17} color="#AEAEB2" strokeWidth={ARLEN_ICON_STROKE} />
+                  </Pressable>
+                </View>
               )}
             </View>
-            <TouchableOpacity
-              style={styles.cameraBadge}
-              onPress={chooseProfilePhoto}
-              hitSlop={10}
-              accessibilityRole="button"
-              accessibilityLabel="Choose profile photo"
-              activeOpacity={0.8}
-            >
-              <Camera size={13} color="#FFFFFF" strokeWidth={2.0} />
-            </TouchableOpacity>
-          </View>
 
-          <View style={styles.heroInfo}>
-            <View style={styles.nameRow}>
-              <Text style={styles.heroName}>{displayName}</Text>
-              <TouchableOpacity onPress={handleEditName} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                <Text style={styles.editLink}>Edit</Text>
-              </TouchableOpacity>
-            </View>
-            <Text style={styles.heroEmail}>david.miller@evolingo.ai</Text>
-            <View style={styles.proBadge}>
-              <Sparkles size={11} color="#2563EB" strokeWidth={2.2} />
-              <Text style={styles.proBadgeText}>PRO MEMBER</Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Section: Account & Subscription */}
-        <View style={styles.section}>
-          <Text style={styles.sectionHeader}>ACCOUNT</Text>
-          <View style={styles.groupedCard}>
-            <View style={styles.row}>
-              <Text style={styles.rowLabel}>Membership</Text>
-              <View style={styles.rowValuePill}>
-                <Text style={styles.rowValuePillText}>Active · Evolingo Pro</Text>
-              </View>
-            </View>
-            <View style={styles.separator} />
-            <View style={styles.row}>
-              <Text style={styles.rowLabel}>Sync Status</Text>
-              <View style={styles.statusIndicator}>
-                <View style={styles.greenDot} />
-                <Text style={styles.rowSubLabel}>On-Device & Cloud</Text>
-              </View>
-            </View>
-          </View>
-        </View>
-
-        {/* Section: Preferences */}
-        <View style={styles.section}>
-          <Text style={styles.sectionHeader}>PREFERENCES</Text>
-          <View style={styles.groupedCard}>
-            <View style={styles.row}>
-              <View style={styles.rowIconLabel}>
-                <View style={[styles.iconBox, { backgroundColor: '#E8F2FF' }]}>
-                  <Bell size={18} color="#2563EB" strokeWidth={1.9} />
+            <Text style={styles.sectionLabel}>WORKSPACE</Text>
+            <View style={styles.group}>
+              <Pressable
+                onPress={() => setSubView('personalization')}
+                style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+                accessibilityRole="button"
+                accessibilityLabel="Personalization"
+              >
+                <View style={styles.rowIcon}>
+                  <ArlenSlidersIcon size={19} color={INK} strokeWidth={ARLEN_ICON_STROKE} />
                 </View>
-                <View>
-                  <Text style={styles.rowLabel}>Push Notifications</Text>
-                  <Text style={styles.rowSubLabel}>Task alerts & agent updates</Text>
+                <Text style={styles.rowLabel}>Personalization</Text>
+                <Text style={styles.rowValue}>{personality}</Text>
+                <ArlenChevronRightIcon size={17} color="#AEAEB2" strokeWidth={ARLEN_ICON_STROKE} />
+              </Pressable>
+
+              <View style={styles.separator} />
+
+              <Pressable
+                onPress={() => setSubView('models')}
+                style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+                accessibilityRole="button"
+                accessibilityLabel="Models and API Keys"
+              >
+                <View style={styles.rowIcon}>
+                  <ArlenKeyIcon size={19} color={INK} strokeWidth={ARLEN_ICON_STROKE} />
                 </View>
+                <Text style={styles.rowLabel}>Models &amp; API Keys</Text>
+                <Text style={styles.rowValue}>
+                  {savedKeyCount > 0 ? `${savedKeyCount} saved` : 'Default'}
+                </Text>
+                <ArlenChevronRightIcon size={17} color="#AEAEB2" strokeWidth={ARLEN_ICON_STROKE} />
+              </Pressable>
+
+              <View style={styles.separator} />
+
+              <Pressable
+                onPress={() => onOpenConnectors?.()}
+                style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+                accessibilityRole="button"
+                accessibilityLabel="Connectors"
+              >
+                <View style={styles.rowIcon}>
+                  <ArlenConnectorsIcon size={19} color={INK} strokeWidth={ARLEN_ICON_STROKE} />
+                </View>
+                <Text style={styles.rowLabel}>Connectors</Text>
+                <ArlenChevronRightIcon size={17} color="#AEAEB2" strokeWidth={ARLEN_ICON_STROKE} />
+              </Pressable>
+            </View>
+
+            <Text style={styles.sectionLabel}>PREFERENCES</Text>
+            <View style={styles.group}>
+              <View style={styles.row}>
+                <View style={styles.rowIcon}>
+                  <ArlenVibrateIcon size={19} color={INK} strokeWidth={ARLEN_ICON_STROKE} />
+                </View>
+                <Text style={styles.rowLabel}>Haptics</Text>
+                <ArlenSwitch
+                  value={hapticsEnabled}
+                  onValueChange={onChangeHaptics}
+                  accessibilityLabel="Haptics"
+                />
               </View>
-              <Switch
-                value={notificationsEnabled}
-                onValueChange={setNotificationsEnabled}
-                trackColor={{ false: '#E5E5EA', true: '#202127' }}
+
+              <View style={styles.separator} />
+
+              <Pressable
+                onPress={chooseLanguage}
+                style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+                accessibilityRole="button"
+                accessibilityLabel={`Language, ${currentLangLabel}`}
+              >
+                <View style={styles.rowIcon}>
+                  <ArlenGlobeIcon size={19} color={INK} strokeWidth={ARLEN_ICON_STROKE} />
+                </View>
+                <Text style={styles.rowLabel}>Language</Text>
+                <Text style={styles.rowValue}>{currentLangLabel}</Text>
+                <ArlenChevronRightIcon size={17} color="#AEAEB2" strokeWidth={ARLEN_ICON_STROKE} />
+              </Pressable>
+            </View>
+
+            <Text style={styles.sectionLabel}>DATA &amp; PRIVACY</Text>
+            <View style={styles.group}>
+              <Pressable
+                onPress={() => void exportMyData()}
+                style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+                accessibilityRole="button"
+                accessibilityLabel="Export data"
+              >
+                <View style={styles.rowIcon}>
+                  <ArlenShareIcon size={19} color={INK} strokeWidth={ARLEN_ICON_STROKE} />
+                </View>
+                <Text style={styles.rowLabel}>Export data</Text>
+                <ArlenChevronRightIcon size={17} color="#AEAEB2" strokeWidth={ARLEN_ICON_STROKE} />
+              </Pressable>
+
+              <View style={styles.separator} />
+
+              <Pressable
+                onPress={handleClearCache}
+                style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+                accessibilityRole="button"
+                accessibilityLabel="Clear cache"
+              >
+                <View style={styles.rowIcon}>
+                  <ArlenRefreshIcon size={19} color={INK} strokeWidth={ARLEN_ICON_STROKE} />
+                </View>
+                <Text style={styles.rowLabel}>Clear cache</Text>
+              </Pressable>
+
+              <View style={styles.separator} />
+
+              <Pressable
+                onPress={deleteLocalData}
+                style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+                accessibilityRole="button"
+                accessibilityLabel="Delete local data"
+              >
+                <View style={styles.rowIcon}>
+                  <ArlenTrashIcon size={19} color={DANGER_RED} strokeWidth={ARLEN_ICON_STROKE} />
+                </View>
+                <Text style={styles.destructiveLabel}>Delete local data</Text>
+              </Pressable>
+            </View>
+          </>
+        )}
+
+        {subView === 'personalization' && (
+          <>
+            <Text style={styles.sectionLabel}>PERSONALITY</Text>
+            <View style={styles.group}>
+              {PERSONALITIES.map((option, idx) => (
+                <View key={option}>
+                  <Pressable
+                    onPress={() => {
+                      setPersonality(option);
+                      persist('evolingo_personality', option);
+                    }}
+                    style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${option} personality`}
+                    accessibilityState={{ selected: personality === option }}
+                  >
+                    <Text style={styles.rowLabel}>{option}</Text>
+                    {personality === option && (
+                      <ArlenCheckIcon size={18} color={INK} strokeWidth={ARLEN_ICON_STROKE} />
+                    )}
+                  </Pressable>
+                  {idx < PERSONALITIES.length - 1 && <View style={styles.separatorPlain} />}
+                </View>
+              ))}
+            </View>
+
+            <Text style={styles.sectionLabel}>SYSTEM INSTRUCTIONS</Text>
+            <View style={styles.groupPadded}>
+              <TextInput
+                style={styles.promptInput}
+                value={systemPrompt}
+                onChangeText={setSystemPrompt}
+                multiline
+                placeholder="Instructions applied to new chats…"
+                placeholderTextColor="#9A9AA0"
+                accessibilityLabel="Global system prompt"
               />
+              <Pressable
+                onPress={() => {
+                  persist('evolingo_system_prompt', systemPrompt);
+                  setStatusMessage('Instructions saved.');
+                }}
+                style={({ pressed }) => [styles.smallPillBtn, pressed && styles.pressed]}
+                accessibilityRole="button"
+                accessibilityLabel="Save instructions"
+              >
+                <Text style={styles.smallPillBtnText}>Save instructions</Text>
+              </Pressable>
             </View>
-            <View style={styles.separator} />
-            <View style={styles.row}>
-              <View style={styles.rowIconLabel}>
-                <View style={[styles.iconBox, { backgroundColor: '#F3F0FF' }]}>
-                  <ShieldCheck size={18} color="#7C3AED" strokeWidth={1.9} />
-                </View>
-                <View>
-                  <Text style={styles.rowLabel}>Haptic Feedback</Text>
-                  <Text style={styles.rowSubLabel}>Tactile feedback on interactions</Text>
-                </View>
-              </View>
-              <Switch
-                value={hapticsEnabled}
-                onValueChange={onChangeHaptics}
-                trackColor={{ false: '#E5E5EA', true: '#202127' }}
-              />
-            </View>
-            <View style={styles.separator} />
-            <View style={styles.row}>
-              <View style={styles.rowIconLabel}>
-                <View style={[styles.iconBox, { backgroundColor: '#ECFDF5' }]}>
-                  <Volume2 size={18} color="#059669" strokeWidth={1.9} />
-                </View>
-                <View>
-                  <Text style={styles.rowLabel}>Sound Effects</Text>
-                  <Text style={styles.rowSubLabel}>Audio feedback when messages arrive</Text>
-                </View>
-              </View>
-              <Switch
-                value={soundEnabled}
-                onValueChange={setSoundEnabled}
-                trackColor={{ false: '#E5E5EA', true: '#202127' }}
-              />
-            </View>
-          </View>
-        </View>
 
-        {/* Section: AI Connectivity */}
-        <View style={styles.section}>
-          <Text style={styles.sectionHeader}>AI CONNECTIVITY</Text>
-          <View style={styles.groupedCard}>
-            <View style={styles.row}>
-              <View style={styles.rowIconLabel}>
-                <View style={[styles.iconBox, { backgroundColor: '#FEF3C7' }]}>
-                  <Cpu size={18} color="#D97706" strokeWidth={1.9} />
-                </View>
-                <View>
-                  <Text style={styles.rowLabel}>API Gateway</Text>
-                  <Text style={styles.rowSubLabel}>api.sycord.site (Online)</Text>
-                </View>
+            <Text style={styles.sectionLabel}>MEMORY</Text>
+            <View style={styles.groupPadded}>
+              {memoryFacts.length === 0 ? (
+                <Text style={styles.emptyHint}>No saved facts yet.</Text>
+              ) : (
+                memoryFacts.map((fact) => (
+                  <View key={fact} style={styles.memoryRow}>
+                    <Text style={styles.memoryFact} numberOfLines={2}>
+                      {fact}
+                    </Text>
+                    <Pressable
+                      onPress={() => {
+                        const next = memoryFacts.filter((f) => f !== fact);
+                        setMemoryFacts(next);
+                        persist('evolingo_memory', JSON.stringify(next));
+                      }}
+                      hitSlop={10}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Delete memory ${fact}`}
+                    >
+                      <ArlenTrashIcon size={17} color={DANGER_RED} strokeWidth={ARLEN_ICON_STROKE} />
+                    </Pressable>
+                  </View>
+                ))
+              )}
+              <View style={styles.memoryAddRow}>
+                <TextInput
+                  style={styles.memoryInput}
+                  value={memoryDraft}
+                  onChangeText={setMemoryDraft}
+                  placeholder="Remember that…"
+                  placeholderTextColor="#9A9AA0"
+                  returnKeyType="done"
+                  onSubmitEditing={addMemoryFact}
+                  accessibilityLabel="New memory fact"
+                />
+                <Pressable
+                  onPress={addMemoryFact}
+                  style={({ pressed }) => [styles.smallPillBtn, pressed && styles.pressed]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Save memory fact"
+                >
+                  <Text style={styles.smallPillBtnText}>Add</Text>
+                </Pressable>
               </View>
-              <View style={styles.onlineBadge}>
-                <View style={styles.greenDot} />
-                <Text style={styles.onlineText}>Connected</Text>
-              </View>
             </View>
-            <View style={styles.separator} />
-            <View style={styles.row}>
-              <Text style={styles.rowLabel}>Default Mode</Text>
-              <Text style={styles.rowValueText}>Tutor (GPT-4o Adaptive)</Text>
-            </View>
-            <View style={styles.separator} />
-            <View style={styles.row}>
-              <Text style={styles.rowLabel}>Offline Fallback</Text>
-              <Text style={styles.rowValueText}>Apple Foundation Model</Text>
-            </View>
-          </View>
-        </View>
+          </>
+        )}
 
-        {/* Section: Storage & Data */}
-        <View style={styles.section}>
-          <Text style={styles.sectionHeader}>STORAGE & DATA</Text>
-          <View style={styles.groupedCard}>
-            <View style={styles.row}>
-              <View style={styles.rowIconLabel}>
-                <View style={[styles.iconBox, { backgroundColor: '#F1F5F9' }]}>
-                  <Database size={18} color="#475569" strokeWidth={1.9} />
+        {subView === 'models' && (
+          <>
+            <Text style={styles.sectionLabel}>API KEYS</Text>
+            <View style={styles.group}>
+              {PROVIDERS.map((name, idx) => {
+                const saved = byok[name];
+                const open = byokProvider === name;
+                return (
+                  <View key={name}>
+                    <Pressable
+                      onPress={() => {
+                        setByokProvider(open ? null : name);
+                        setByokDraft('');
+                      }}
+                      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${name} key. ${saved ? 'Saved' : 'Not set'}`}
+                    >
+                      <View style={styles.rowIcon}>
+                        <ArlenKeyIcon size={19} color={INK} strokeWidth={ARLEN_ICON_STROKE} />
+                      </View>
+                      <Text style={styles.rowLabel} numberOfLines={1}>
+                        {name}
+                      </Text>
+                      <Text style={styles.rowValue}>
+                        {saved ? `••••${saved.slice(-4)}` : 'Not set'}
+                      </Text>
+                      <ArlenChevronRightIcon
+                        size={17}
+                        color="#AEAEB2"
+                        strokeWidth={ARLEN_ICON_STROKE}
+                        style={open ? styles.chevronDown : undefined}
+                      />
+                    </Pressable>
+                    {open && (
+                      <View style={styles.byokBox}>
+                        <TextInput
+                          style={styles.byokInput}
+                          value={byokDraft}
+                          onChangeText={setByokDraft}
+                          placeholder="Paste API key"
+                          placeholderTextColor="#9A9AA0"
+                          secureTextEntry
+                          accessibilityLabel={`${name} API key`}
+                        />
+                        <Pressable
+                          onPress={saveByok}
+                          style={({ pressed }) => [styles.smallPillBtn, pressed && styles.pressed]}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Save ${name} key`}
+                        >
+                          <Text style={styles.smallPillBtnText}>Save</Text>
+                        </Pressable>
+                      </View>
+                    )}
+                    {idx < PROVIDERS.length - 1 && <View style={styles.separator} />}
+                  </View>
+                );
+              })}
+            </View>
+
+            <Text style={styles.sectionLabel}>DIAGNOSTICS</Text>
+            <View style={styles.group}>
+              <Pressable
+                onPress={() => void checkHealth()}
+                style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+                accessibilityRole="button"
+                accessibilityLabel="Check provider health"
+              >
+                <View style={styles.rowIcon}>
+                  <ArlenGlobeIcon size={19} color={INK} strokeWidth={ARLEN_ICON_STROKE} />
                 </View>
-                <View>
-                  <Text style={styles.rowLabel}>Image Storage</Text>
-                </View>
-              </View>
+                <Text style={styles.rowLabel}>Check gateway health</Text>
+                <ArlenChevronRightIcon size={17} color="#AEAEB2" strokeWidth={ARLEN_ICON_STROKE} />
+              </Pressable>
             </View>
-            <View style={styles.separator} />
-            <TouchableOpacity style={styles.rowButton} onPress={handleClearCache}>
-              <Trash2 size={17} color="#DC2626" strokeWidth={1.9} />
-              <Text style={styles.destructiveButtonText}>Clear Image Cache</Text>
-            </TouchableOpacity>
-
-          </View>
-        </View>
-
-        {/* Section: App Information */}
-        <View style={styles.section}>
-          <Text style={styles.sectionHeader}>ABOUT</Text>
-          <View style={styles.groupedCard}>
-            <View style={styles.row}>
-              <Text style={styles.rowLabel}>Evolingo Version</Text>
-              <Text style={styles.rowValueText}>1.1 (Build 76)</Text>
-            </View>
-            <View style={styles.separator} />
-            <View style={styles.row}>
-              <Text style={styles.rowLabel}>Engine</Text>
-              <Text style={styles.rowValueText}>React Native + Native iOS Bridge</Text>
-            </View>
-          </View>
-        </View>
+            {healthText && <Text style={styles.subHint}>{healthText}</Text>}
+            <Text style={styles.subHint}>Keys are stored locally on this device only.</Text>
+          </>
+        )}
       </ScrollView>
+
+      {subView === 'root' && (
+        <View style={[styles.logoutFooter, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+          <Pressable
+            onPress={handleLogout}
+            style={({ pressed }) => [styles.logoutButton, pressed && styles.pressed]}
+            accessibilityRole="button"
+            accessibilityLabel="Log out"
+          >
+            <ArlenLogoutIcon size={19} color={DANGER_RED} strokeWidth={ARLEN_ICON_STROKE} />
+            <Text style={styles.logoutText}>Log out</Text>
+          </Pressable>
+        </View>
+      )}
     </View>
   );
 };
@@ -333,233 +770,290 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F2F2F7',
+    backgroundColor: '#FFFFFF',
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingBottom: 12,
-    backgroundColor: '#F2F2F7',
+    paddingHorizontal: 14,
+    paddingTop: 14,
+    paddingBottom: 10,
   },
-  backButton: {
+  circleHit: {
     width: 44,
     height: 44,
-    borderRadius: 22,
-    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  circleButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E5E5EA',
+    borderColor: 'rgba(0, 0, 0, 0.06)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
   },
   headerTitle: {
-    fontSize: 17,
+    fontSize: 16.5,
     fontWeight: '700',
-    color: '#1C1C1F',
-  },
-  headerSpacer: {
-    width: 44,
+    color: INK,
+    letterSpacing: -0.25,
   },
   scroll: {
     flex: 1,
   },
   scrollContent: {
     paddingHorizontal: 16,
-    gap: 20,
+    paddingTop: 6,
+    paddingBottom: 20,
   },
-  heroCard: {
+  statusMessage: {
+    fontSize: 13,
+    color: SECONDARY,
+    textAlign: 'center',
+    marginBottom: 12,
+  },
+  sectionLabel: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    letterSpacing: 0.5,
+    color: '#8E8E93',
+    marginTop: 16,
+    marginBottom: 8,
+    marginLeft: 4,
+  },
+  group: {
+    backgroundColor: SURFACE,
+    borderRadius: 20,
+    borderCurve: 'continuous',
+    overflow: 'hidden',
+  },
+  groupPadded: {
+    backgroundColor: SURFACE,
+    borderRadius: 20,
+    borderCurve: 'continuous',
+    padding: 14,
+    gap: 10,
+  },
+  profileRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#E5E5EA',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 12,
   },
-  avatarWrap: {
-    position: 'relative',
-    marginRight: 16,
+  profileTextPress: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minHeight: 42,
+  },
+  profileMeta: {
+    flex: 1,
+    minWidth: 0,
+  },
+  profileName: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: INK,
+    letterSpacing: -0.2,
+  },
+  profileSub: {
+    fontSize: 12.5,
+    color: SECONDARY,
+    marginTop: 1,
   },
   avatar: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
-    backgroundColor: '#202127',
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+  },
+  avatarFallback: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: '#141416',
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarInitials: {
-    color: '#FFFFFF',
-    fontSize: 22,
-    fontWeight: '700',
-  },
-  cameraBadge: {
-    position: 'absolute',
-    bottom: -2,
-    right: -2,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: '#2563EB',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
-  },
-  heroInfo: {
-    flex: 1,
-  },
-  nameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  heroName: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#1C1C1F',
-  },
-  editLink: {
     fontSize: 14,
-    fontWeight: '600',
-    color: '#2563EB',
-  },
-  heroEmail: {
-    fontSize: 13.5,
-    fontWeight: '400',
-    color: '#8E8E93',
-    marginTop: 2,
-    marginBottom: 6,
-  },
-  proBadge: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-    backgroundColor: '#EFF6FF',
-  },
-  proBadgeText: {
-    fontSize: 11,
     fontWeight: '700',
-    color: '#2563EB',
+    color: '#FFFFFF',
   },
-  section: {
-    gap: 6,
+  nameInput: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: 16,
+    color: INK,
+    paddingVertical: 0,
   },
-  sectionHeader: {
-    fontSize: 12.5,
+  inlineSave: {
+    fontSize: 14.5,
     fontWeight: '600',
-    color: '#8E8E93',
-    paddingHorizontal: 12,
-    letterSpacing: 0.4,
+    color: INK,
   },
-  groupedCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#E5E5EA',
-    overflow: 'hidden',
+  inlineCancel: {
+    fontSize: 14.5,
+    color: SECONDARY,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    minHeight: 50,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    gap: 11,
   },
-  rowIconLabel: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    flex: 1,
-  },
-  iconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+  rowIcon: {
+    width: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },
   rowLabel: {
+    flex: 1,
+    minWidth: 0,
     fontSize: 15.5,
-    fontWeight: '600',
-    color: '#1C1C1F',
-  },
-  rowSubLabel: {
-    fontSize: 12.5,
-    fontWeight: '400',
-    color: '#8E8E93',
-    marginTop: 1,
-  },
-  rowValueText: {
-    fontSize: 14.5,
     fontWeight: '500',
-    color: '#8E8E93',
+    color: INK,
   },
-  rowValuePill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-    backgroundColor: '#F4F4F6',
+  rowValue: {
+    fontSize: 14,
+    color: SECONDARY,
   },
-  rowValuePillText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#1C1C1F',
-  },
-  statusIndicator: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  greenDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#34C759',
-  },
-  onlineBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-    backgroundColor: '#F0FDF4',
-  },
-  onlineText: {
-    fontSize: 12.5,
-    fontWeight: '600',
-    color: '#16A34A',
+  destructiveLabel: {
+    flex: 1,
+    fontSize: 15.5,
+    fontWeight: '500',
+    color: DANGER_RED,
   },
   separator: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: '#E5E5EA',
-    marginLeft: 16,
+    height: 1,
+    backgroundColor: DIVIDER,
+    marginLeft: 49,
   },
-  rowButton: {
+  separatorPlain: {
+    height: 1,
+    backgroundColor: DIVIDER,
+    marginLeft: 14,
+  },
+  chevronDown: {
+    transform: [{ rotate: '90deg' }],
+  },
+  promptInput: {
+    minHeight: 84,
+    borderRadius: 14,
+    backgroundColor: '#FFFFFF',
+    padding: 12,
+    fontSize: 14.5,
+    color: INK,
+    textAlignVertical: 'top',
+  },
+  smallPillBtn: {
+    alignSelf: 'flex-start',
+    height: 36,
+    paddingHorizontal: 16,
+    borderRadius: 18,
+    backgroundColor: '#141416',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  smallPillBtnText: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  emptyHint: {
+    fontSize: 13.5,
+    color: SECONDARY,
+  },
+  memoryRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  memoryFact: {
+    flex: 1,
+    fontSize: 14,
+    color: INK,
+  },
+  memoryAddRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  memoryInput: {
+    flex: 1,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 12,
+    fontSize: 14,
+    color: INK,
+  },
+  byokBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingBottom: 12,
+  },
+  byokInput: {
+    flex: 1,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 12,
+    fontSize: 14,
+    color: INK,
+  },
+  subHint: {
+    fontSize: 12.5,
+    color: SECONDARY,
+    marginTop: 8,
+    marginLeft: 4,
+    lineHeight: 18,
+  },
+  logoutFooter: {
     paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingTop: 10,
+    paddingBottom: 16,
+    backgroundColor: '#FFFFFF',
   },
-  destructiveButtonText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#DC2626',
+  logoutButton: {
+    height: 52,
+    borderRadius: 26,
+    borderWidth: 1,
+    borderColor: '#E8E8EC',
+    backgroundColor: '#FFFFFF',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    gap: 10,
   },
-  buttonText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#1C1C1F',
+  logoutText: {
+    fontSize: 15.5,
+    fontWeight: '500',
+    color: DANGER_RED,
+  },
+  pressed: {
+    opacity: 0.65,
+  },
+  rowPressed: {
+    opacity: 0.65,
   },
 });

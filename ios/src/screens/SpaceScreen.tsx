@@ -1,29 +1,27 @@
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { FlashList } from '@shopify/flash-list';
-import React, { useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Haptics from 'expo-haptics';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
-  TouchableOpacity,
+  TextInput,
+  Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
-  Alert,
+  Linking,
 } from 'react-native';
 import {
-  Blocks,
-  Globe,
-  Terminal,
-  FileText,
-  Sparkles,
-  Layers,
-  Volume2,
-  Check,
-  ArrowUpRight,
-  Plus,
-} from 'lucide-react-native';
+  ARLEN_ICON_STROKE,
+  ArlenCloseIcon,
+  ArlenSearchIcon,
+} from '../components/ArlenIcons';
+import { EdgeBlurFade } from '../components/EdgeBlurFade';
+import { SvgXml } from 'react-native-svg';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EvolingoHeader } from '../components/EvolingoHeader';
-import { LiquidGlassSearchField } from '../components/LiquidGlassSearchField';
+import { showActions } from '../components/action-sheet';
+import { CONNECTOR_SVGS, type ConnectorId } from '../components/connectorLogos';
+import { ConnectPopup, type PopupParagraphSegment } from '../components/ConnectPopup';
 import { EvoTheme } from '../theme/tokens';
 
 interface SpaceScreenProps {
@@ -34,370 +32,465 @@ interface SpaceScreenProps {
   onStartPrompt?: (prompt: string) => void;
 }
 
-interface PluginItem {
-  id: string;
-  title: string;
-  category: 'All' | 'Productivity' | 'Developer' | 'Language' | 'Creative';
+interface Connector {
+  id: ConnectorId;
+  name: string;
   description: string;
-  icon: React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
-  iconBg: string;
-  iconColor: string;
-  tag: string;
-  enabled: boolean;
-  samplePrompt: string;
+  tileBg: string;
+  connected: boolean;
+  url: string;
 }
 
-const CATEGORIES = ['All', 'Productivity', 'Developer', 'Language', 'Creative'] as const;
+const INITIAL_CONNECTORS: Connector[] = [
+  { id: 'gmail', name: 'Gmail', description: 'Read and send mail', tileBg: '#FFFFFF', connected: true, url: 'https://mail.google.com' },
+  { id: 'github', name: 'GitHub', description: 'Repositories, issues and pull requests', tileBg: '#FFFFFF', connected: true, url: 'https://github.com' },
+  { id: 'google-calendar', name: 'Google Calendar', description: 'Events and availability', tileBg: '#FFFFFF', connected: false, url: 'https://calendar.google.com' },
+  { id: 'google-drive', name: 'Google Drive', description: 'Files and folders', tileBg: '#FFFFFF', connected: false, url: 'https://drive.google.com' },
+  { id: 'notion', name: 'Notion', description: 'Pages and databases', tileBg: '#FFFFFF', connected: false, url: 'https://www.notion.com' },
+  { id: 'vercel', name: 'Vercel', description: 'Deployments and previews', tileBg: '#FFFFFF', connected: false, url: 'https://vercel.com' },
+];
+
+const connectorParagraphs = (c: Connector): PopupParagraphSegment[][] => [
+  [
+    {
+      t: `Arlen may receive relevant context you choose to share with this app to support interactions with it. ${c.name}'s use of this data is subject to their terms and privacy policy.`,
+    },
+  ],
+  [
+    { t: 'You can disconnect ' },
+    { t: c.name, link: true },
+    { t: ' in Connectors settings to stop new access, or remove content it synced. ' },
+    { t: 'Learn more', link: true },
+  ],
+];
 
 export const SpaceScreen: React.FC<SpaceScreenProps> = ({
   onOpenSidebar,
   onOpenProfile,
   isSidebarOpen,
-  userName = 'David Miller',
+  userName = 'Dávid Márton',
   onStartPrompt,
 }) => {
   const insets = useSafeAreaInsets();
-  const [search, setSearch] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<(typeof CATEGORIES)[number]>('All');
+  const searchRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const [query, setQuery] = useState('');
+  const [connectors, setConnectors] = useState<Connector[]>(INITIAL_CONNECTORS);
+  const [pendingConnector, setPendingConnector] = useState<Connector | null>(null);
 
-  const [plugins, setPlugins] = useState<PluginItem[]>([
-    {
-      id: 'plug-1',
-      title: 'Python Code Sandbox',
-      category: 'Developer',
-      description: 'Execute scripts, calculate math, and visualize data on the fly.',
-      icon: Terminal,
-      iconBg: '#F1F5F9',
-      iconColor: '#0F172A',
-      tag: 'Official',
-      enabled: true,
-      samplePrompt: 'Write and run a Python script to calculate compound interest over 10 years.',
-    },
-    {
-      id: 'plug-2',
-      title: 'Realtime Web Search',
-      category: 'Productivity',
-      description: 'Fetch the latest web news, documentation, and citations via api.sycord.site.',
-      icon: Globe,
-      iconBg: '#EFF6FF',
-      iconColor: '#2563EB',
-      tag: 'Pro',
-      enabled: true,
-      samplePrompt: 'Search the web for the latest updates on Apple Intelligence and iOS 26 features.',
-    },
-    {
-      id: 'plug-3',
-      title: 'PDF & Document Analyzer',
-      category: 'Language',
-      description: 'Deep document comprehension, table extraction, and chapter summaries.',
-      icon: FileText,
-      iconBg: '#FDF2F8',
-      iconColor: '#DB2777',
-      tag: 'Core',
-      enabled: true,
-      samplePrompt: 'Analyze the attached document and create a 5-point executive summary with action items.',
-    },
-    {
-      id: 'plug-4',
-      title: 'AI Image & Diagram Studio',
-      category: 'Creative',
-      description: 'Generate flowcharts, UI mockups, and illustrations from natural text.',
-      icon: Sparkles,
-      iconBg: '#FEF3C7',
-      iconColor: '#D97706',
-      tag: 'Pro',
-      enabled: true,
-      samplePrompt: 'Generate a mermaid architecture diagram for our iOS client and cloud backend.',
-    },
-    {
-      id: 'plug-5',
-      title: 'Interactive Language Tutor',
-      category: 'Language',
-      description: 'Grammar checking, CEFR B2/C1 vocabulary expansion, and idiom practice.',
-      icon: Volume2,
-      iconBg: '#ECFDF5',
-      iconColor: '#059669',
-      tag: 'Core',
-      enabled: true,
-      samplePrompt: 'Act as my C1 English language tutor. Correct my sentences and explain nuances.',
-    },
-    {
-      id: 'plug-6',
-      title: 'Notion & Workspace Sync',
-      category: 'Productivity',
-      description: 'Sync conversations and study cheat sheets directly into your workspace.',
-      icon: Layers,
-      iconBg: '#F3E8FF',
-      iconColor: '#7C3AED',
-      tag: 'Beta',
-      enabled: false,
-      samplePrompt: 'Export this conversation notes into a structured markdown document.',
-    },
-  ]);
-
-  const togglePlugin = React.useCallback((id: string) => {
-    setPlugins((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, enabled: !p.enabled } : p))
-    );
+  useEffect(() => {
+    AsyncStorage.getItem('evolingo_connectors_v1')
+      .then((raw) => {
+        if (!raw) return;
+        try {
+          const map = JSON.parse(raw) as Record<string, boolean>;
+          setConnectors((prev) =>
+            prev.map((c) => (typeof map[c.id] === 'boolean' ? { ...c, connected: map[c.id] } : c))
+          );
+        } catch {}
+      })
+      .catch(() => {});
   }, []);
 
-  const filtered = plugins.filter((p) => {
-    const matchesCategory =
-      selectedCategory === 'All' || p.category === selectedCategory;
-    const matchesSearch =
-      !search.trim() ||
-      p.title.toLowerCase().includes(search.toLowerCase()) ||
-      p.description.toLowerCase().includes(search.toLowerCase());
-    return matchesCategory && matchesSearch;
-  });
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return connectors;
+    return connectors.filter(
+      (c) =>
+        c.name.toLowerCase().includes(q) ||
+        c.description.toLowerCase().includes(q)
+    );
+  }, [connectors, query]);
+
+  const connectedList = filtered.filter((c) => c.connected);
+  const availableList = filtered.filter((c) => !c.connected);
+
+  const tapHaptic = () => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+  };
+
+  const setConnected = (id: ConnectorId, connected: boolean) => {
+    setConnectors((prev) => {
+      const next = prev.map((c) => (c.id === id ? { ...c, connected } : c));
+      AsyncStorage.setItem(
+        'evolingo_connectors_v1',
+        JSON.stringify(Object.fromEntries(next.map((c) => [c.id, c.connected])))
+      ).catch(() => {});
+      return next;
+    });
+  };
+
+  const handleToggle = (connector: Connector) => {
+    tapHaptic();
+    if (!connector.connected) {
+      setPendingConnector(connector);
+      return;
+    }
+    showActions(
+      `Disconnect ${connector.name}?`,
+      'Arlen will stop syncing new content from this service. Existing files stay in your workspace.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Disconnect',
+          style: 'destructive',
+          onPress: () => setConnected(connector.id, false),
+        },
+      ]
+    );
+  };
+
+  const renderRow = (connector: Connector, isLast: boolean) => (
+    <View key={connector.id}>
+      <Pressable
+        onPress={() => handleToggle(connector)}
+        style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+        accessibilityRole="button"
+        accessibilityLabel={`${connector.name}, ${connector.description}. ${
+          connector.connected ? 'Connected. Activate to disconnect.' : 'Not connected. Activate to connect.'
+        }`}
+        accessibilityState={{ selected: connector.connected }}
+      >
+        <View style={[styles.logoTile, { backgroundColor: connector.tileBg }]}>
+          <SvgXml xml={CONNECTOR_SVGS[connector.id]} width={30} height={30} />
+        </View>
+        <View style={styles.rowText}>
+          <Text style={styles.rowName} numberOfLines={1}>
+            {connector.name}
+          </Text>
+          <Text style={styles.rowDescription} numberOfLines={1}>
+            {connector.description}
+          </Text>
+        </View>
+        <View
+          style={[
+            styles.statusPill,
+            connector.connected ? styles.statusPillConnected : styles.statusPillAvailable,
+          ]}
+        >
+          <Text
+            style={[
+              styles.statusPillText,
+              connector.connected
+                ? styles.statusPillTextConnected
+                : styles.statusPillTextAvailable,
+            ]}
+          >
+            {connector.connected ? 'Connected' : 'Connect'}
+          </Text>
+        </View>
+      </Pressable>
+      {!isLast && <View style={styles.separator} />}
+    </View>
+  );
+
+  const renderGroup = (title: string, items: Connector[]) =>
+    items.length > 0 ? (
+      <View key={title} style={styles.group}>
+        <Text style={styles.groupTitle}>{title}</Text>
+        <View style={styles.card}>
+          {items.map((c, i) => renderRow(c, i === items.length - 1))}
+        </View>
+      </View>
+    ) : null;
+
+  const moreMenu = () => {
+    showActions('Connectors', 'Workspace integrations', [
+      ...(query ? [{ text: 'Reset search', onPress: () => setQuery('') }] : []),
+      {
+        text: 'Disconnect all',
+        style: 'destructive' as const,
+        onPress: () =>
+          setConnectors((prev) => prev.map((c) => ({ ...c, connected: false }))),
+      },
+      { text: 'Cancel', style: 'cancel' as const },
+    ]);
+  };
 
   return (
-    <View style={[styles.container, { paddingBottom: insets.bottom }]}>
-      {/* Unified EvolingoHeader with 58pt top spacing */}
-      <View style={{ paddingTop: insets.top + 8 }}>
-        <EvolingoHeader
-          sidebarOpen={Boolean(isSidebarOpen)}
-          onToggleSidebar={onOpenSidebar}
-          onOpenProfile={onOpenProfile}
-          userName={userName}
-        />
-      </View>
+    <View style={[styles.container, { paddingTop: Math.max(insets.top, 12) }]}>
+      <EvolingoHeader
+        title="Connectors"
+        onOpenSidebar={onOpenSidebar}
+        onToggleSidebar={onOpenSidebar}
+        isSidebarOpen={isSidebarOpen}
+        sidebarOpen={isSidebarOpen}
+        onOpenProfile={onOpenProfile}
+        userName={userName}
+        onAdd={() => searchRef.current?.focus()}
+        onMorePress={moreMenu}
+      />
 
-      {/* Search Bar */}
-      <View style={styles.searchWrap}>
-        <LiquidGlassSearchField
-          value={search}
-          onChangeText={setSearch}
-          placeholder="Search plugins & space tools…"
-        />
-      </View>
-
-      {/* Horizontal Category Filter Pills */}
-      <View style={styles.filterRow}>
+      <View style={styles.scrollWrap}>
         <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filterScroll}
+          style={styles.scroll}
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: 84 + Math.max(insets.bottom, 12) },
+          ]}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
         >
-          {CATEGORIES.map((cat) => {
-            const isSelected = selectedCategory === cat;
-            return (
-              <TouchableOpacity
-                key={cat}
-                style={[styles.pill, isSelected && styles.pillSelected]}
-                onPress={() => setSelectedCategory(cat)}
-                activeOpacity={0.7}
-              >
-                <Text
-                  style={[
-                    styles.pillText,
-                    isSelected && styles.pillTextSelected,
+          {filtered.length === 0 ? (
+            <View style={styles.empty}>
+              <ArlenSearchIcon size={30} color={EvoTheme.colors.secondary} strokeWidth={ARLEN_ICON_STROKE} />
+              <Text style={styles.emptyTitle}>No connectors found</Text>
+              <Text style={styles.emptySubtitle}>
+                {query.trim()
+                  ? `Nothing matches “${query.trim()}”.`
+                  : 'Connect a service to get started.'}
+              </Text>
+              {query.trim() ? (
+                <Pressable
+                  onPress={() => setQuery('')}
+                  style={({ pressed }) => [
+                    styles.clearButton,
+                    pressed && styles.clearButtonPressed,
                   ]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Clear search"
                 >
-                  {cat}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
+                  <Text style={styles.clearButtonText}>Clear search</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : (
+            <>
+              {renderGroup('Connected', connectedList)}
+              {renderGroup('Available', availableList)}
+              <Text style={styles.caption}>
+                Brand logos via svgl.app. Connecting adds the service to your workspace tools.
+              </Text>
+            </>
+          )}
         </ScrollView>
+        <EdgeBlurFade edge="bottom" height={32} tint="#FFFFFF" intensity={20} />
       </View>
 
-      {/* Plugin Cards List */}
-      <FlashList
-        data={filtered}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        ListHeaderComponent={<View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionTitle}>Installed Space Plugins</Text>
-          <Text style={styles.sectionCount}>{filtered.length} available</Text>
-        </View>}
-        renderItem={({ item }) => <PluginRow item={item} togglePlugin={togglePlugin} onStartPrompt={onStartPrompt} />}
+      <View style={[styles.searchBarWrap, { bottom: Math.max(insets.bottom, 12) }]}>
+        <View style={styles.searchBar}>
+          <ArlenSearchIcon size={19} color={EvoTheme.colors.secondary} strokeWidth={ARLEN_ICON_STROKE} />
+          <TextInput
+            ref={searchRef}
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search connectors"
+            placeholderTextColor={EvoTheme.colors.secondary}
+            style={styles.searchInput}
+            returnKeyType="search"
+            autoCorrect={false}
+            accessibilityLabel="Search connectors"
+          />
+          {query.length > 0 && (
+            <Pressable
+              onPress={() => setQuery('')}
+              hitSlop={10}
+              style={styles.clearIcon}
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+            >
+              <ArlenCloseIcon size={16} color={EvoTheme.colors.secondary} strokeWidth={ARLEN_ICON_STROKE} />
+            </Pressable>
+          )}
+        </View>
+      </View>
+      <ConnectPopup
+        visible={pendingConnector !== null}
+        icon={
+          pendingConnector ? (
+            <SvgXml xml={CONNECTOR_SVGS[pendingConnector.id]} width={40} height={40} />
+          ) : undefined
+        }
+        title={pendingConnector?.name ?? ''}
+        subtitle={pendingConnector?.description ?? ''}
+        byline="By Arlen"
+        onLearnMore={
+          pendingConnector
+            ? () => {
+                void Linking.openURL(pendingConnector.url).catch(() => {});
+              }
+            : undefined
+        }
+        paragraphs={pendingConnector ? connectorParagraphs(pendingConnector) : []}
+        primaryLabel={pendingConnector ? `Connect ${pendingConnector.name}` : 'Connect'}
+        onConnect={() => {
+          if (pendingConnector) setConnected(pendingConnector.id, true);
+          setPendingConnector(null);
+        }}
+        onDismiss={() => setPendingConnector(null)}
       />
     </View>
   );
 };
 
-const PluginRow = React.memo(function PluginRow({item, togglePlugin, onStartPrompt}: { item: PluginItem; togglePlugin: (id: string) => void; onStartPrompt?: SpaceScreenProps["onStartPrompt"] }) {
-  const IconComponent = item.icon;
-  return (
-    <View style={styles.card}>
-      <View style={styles.cardTopRow}>
-        <View
-          style={[styles.iconBox, { backgroundColor: item.iconBg }]}
-        >
-          <IconComponent
-            size={22}
-            color={item.iconColor}
-            strokeWidth={1.9}
-          />
-        </View>
-
-        <View style={styles.cardInfo}>
-          <View style={styles.cardTitleRow}>
-            <Text style={styles.cardTitle}>{item.title}</Text>
-            <View style={styles.tagBadge}>
-              <Text style={styles.tagText}>{item.tag}</Text>
-            </View>
-          </View>
-          <Text style={styles.cardDesc}>{item.description}</Text>
-        </View>
-
-        <Switch
-          value={item.enabled}
-          onValueChange={() => togglePlugin(item.id)}
-          trackColor={{ false: '#E5E5EA', true: '#202127' }}
-        />
-      </View>
-
-      <View style={styles.cardActions}>
-        <TouchableOpacity
-          style={styles.tryButton}
-          onPress={() => onStartPrompt?.(item.samplePrompt)}
-          activeOpacity={0.7}
-        >
-          <Text style={styles.tryButtonText}>Try in Chat</Text>
-          <ArrowUpRight size={14} color="#2563EB" strokeWidth={2.0} />
-        </TouchableOpacity>
-      </View>
-    </View>
-  );
-});
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: EvoTheme.colors.canvas,
   },
-  searchWrap: {
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    paddingBottom: 6,
-  },
-  filterRow: {
-    paddingVertical: 8,
-  },
-  filterScroll: {
-    paddingHorizontal: 20,
-    gap: 8,
-  },
-  pill: {
-    paddingHorizontal: 16,
-    paddingVertical: 7,
-    borderRadius: 20,
-    backgroundColor: '#F2F2F4',
-  },
-  pillSelected: {
-    backgroundColor: '#202127',
-  },
-  pillText: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#8E8E93',
-  },
-  pillTextSelected: {
-    color: '#FFFFFF',
-    fontWeight: '600',
+  scrollWrap: {
+    flex: 1,
+    position: 'relative',
+    overflow: 'hidden',
   },
   scroll: {
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 20,
-    paddingBottom: 40,
-    gap: 14,
+    paddingHorizontal: 16,
+    paddingTop: 10,
   },
-  sectionHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 6,
+  group: {
+    marginBottom: 22,
   },
-  sectionTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: '#1C1C1F',
-  },
-  sectionCount: {
+  groupTitle: {
     fontSize: 13,
-    fontWeight: '500',
-    color: '#8E8E93',
+    fontWeight: '600',
+    color: EvoTheme.colors.secondary,
+    marginBottom: 8,
+    marginLeft: 4,
   },
   card: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 18,
+    borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#E5E5EA',
-    padding: 16,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.04,
-    shadowRadius: 10,
-    elevation: 2,
-    gap: 12,
+    borderColor: EvoTheme.colors.line,
+    overflow: 'hidden',
   },
-  cardTopRow: {
+  row: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
+    minHeight: 64,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
     gap: 12,
   },
-  iconBox: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
+  rowPressed: {
+    opacity: 0.65,
+  },
+  logoTile: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: EvoTheme.colors.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  rowText: {
+    flex: 1,
+    minWidth: 0,
+  },
+  rowName: {
+    fontSize: 16,
+    fontWeight: '500',
+    color: EvoTheme.colors.ink,
+  },
+  rowDescription: {
+    fontSize: 13,
+    color: EvoTheme.colors.secondary,
+    marginTop: 2,
+  },
+  separator: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: EvoTheme.colors.line,
+    marginLeft: 72,
+  },
+  statusPill: {
+    height: 32,
+    paddingHorizontal: 14,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  statusPillConnected: {
+    backgroundColor: EvoTheme.colors.ink,
+  },
+  statusPillAvailable: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: EvoTheme.colors.line,
+  },
+  statusPillText: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  statusPillTextConnected: {
+    color: '#FFFFFF',
+  },
+  statusPillTextAvailable: {
+    color: EvoTheme.colors.ink,
+  },
+  caption: {
+    fontSize: 12,
+    color: EvoTheme.colors.secondary,
+    textAlign: 'center',
+    paddingHorizontal: 12,
+  },
+  empty: {
+    alignItems: 'center',
+    paddingTop: 72,
+    paddingHorizontal: 32,
+  },
+  emptyTitle: {
+    fontSize: 17,
+    fontWeight: '600',
+    color: EvoTheme.colors.ink,
+    marginTop: 14,
+  },
+  emptySubtitle: {
+    fontSize: 14,
+    color: EvoTheme.colors.secondary,
+    textAlign: 'center',
+    marginTop: 6,
+  },
+  clearButton: {
+    marginTop: 18,
+    height: 40,
+    paddingHorizontal: 18,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: EvoTheme.colors.line,
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cardInfo: {
+  clearButtonPressed: {
+    opacity: 0.7,
+  },
+  clearButtonText: {
+    fontSize: 15,
+    fontWeight: '500',
+    color: EvoTheme.colors.ink,
+  },
+  searchBarWrap: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+  },
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 52,
+    paddingHorizontal: 16,
+    borderRadius: 26,
+    backgroundColor: EvoTheme.colors.surfaceAlt,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: EvoTheme.colors.line,
+    gap: 10,
+  },
+  searchInput: {
     flex: 1,
-  },
-  cardTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 4,
-  },
-  cardTitle: {
     fontSize: 16,
-    fontWeight: '600',
-    color: '#1C1C1F',
+    color: EvoTheme.colors.ink,
+    paddingVertical: 0,
   },
-  tagBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-    backgroundColor: '#F4F4F6',
-  },
-  tagText: {
-    fontSize: 10.5,
-    fontWeight: '600',
-    color: '#8E8E93',
-  },
-  cardDesc: {
-    fontSize: 13,
-    fontWeight: '400',
-    color: '#8E8E93',
-    lineHeight: 18,
-  },
-  cardActions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#F2F2F4',
-    paddingTop: 10,
-  },
-  tryButton: {
-    flexDirection: 'row',
+  clearIcon: {
+    width: 28,
+    height: 28,
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-    backgroundColor: '#EFF6FF',
-  },
-  tryButtonText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#2563EB',
+    justifyContent: 'center',
   },
 });

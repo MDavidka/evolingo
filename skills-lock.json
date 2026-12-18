@@ -1,89 +1,208 @@
 {
-  "version": 1,
   "skills": {
+    "afk": {
+      "commit": "db4bc36c5ad3689c880b638a9d97aefee2ce25d4",
+      "computedHash": "36877a032a45a6659b596031d530706c71bd062f294b8c106ad7b8b4570f542d",
+      "skillPath": "skills/afk/SKILL.md",
+      "source": "jakubkrehel/skills",
+      "sourceType": "github"
+    },
+    "better-accessibility": {
+      "commit": "db4bc36c5ad3689c880b638a9d97aefee2ce25d4",
+      "computedHash": "c2f6d042f6cef541f943151379602fa8dd99ee8ced785f170be257118d13dc47",
+      "skillPath": "skills/better-accessibility/SKILL.md",
+      "source": "jakubkrehel/skills",
+      "sourceType": "github"
+    },
+    "better-colors": {
+      "commit": "db4bc36c5ad3689c880b638a9d97aefee2ce25d4",
+      "computedHash": "6bd97cb922230031c416da89e3e30f31856e7c397d4595c951cced9350a2e0c6",
+      "skillPath": "skills/better-colors/SKILL.md",
+      "source": "jakubkrehel/skills",
+      "sourceType": "github"
+    },
+    "better-interface": {
+      "commit": "db4bc36c5ad3689c880b638a9d97aefee2ce25d4",
+      "computedHash": "42c3d2c444d69a03e6dda656da59e52c6cfafebbf322037b01dd56046e6adf24",
+      "skillPath": "skills/better-interface/SKILL.md",
+      "source": "jakubkrehel/skills",
+      "sourceType": "github"
+    },
+    "better-layout": {
+      "commit": "db4bc36c5ad3689c880b638a9d97aefee2ce25d4",
+      "computedHash": "ba11a709a67bdc92bca09a8e951bf60fdd800b0eb1eb7720584f1d8e977c17fe",
+      "skillPath": "skills/better-layout/SKILL.md",
+      "source": "jakubkrehel/skills",
+      "sourceType": "github"
+    },
+    "better-motion": {
+      "commit": "db4bc36c5ad3689c880b638a9d97aefee2ce25d4",
+      "computedHash": "de38d38bc135d7b8a7a6ad3e146152e140a58954e7a1f50a39af63a95a382ce2",
+      "skillPath": "skills/better-motion/SKILL.md",
+      "source": "jakubkrehel/skills",
+      "sourceType": "github"
+    },
+    "better-typography": {
+      "commit": "db4bc36c5ad3689c880b638a9d97aefee2ce25d4",
+      "computedHash": "4a1b00bc0f9c3c7a83f9cb94dfa67359bdd12e160afc3cd69a01c0c1f6d240ff",
+      "skillPath": "skills/better-typography/SKILL.md",
+      "source": "jakubkrehel/skills",
+      "sourceType": "github"
+    },
+    "better-ui": {
+      "commit": "db4bc36c5ad3689c880b638a9d97aefee2ce25d4",
+      "computedHash": "e9e9bedb426428a6f9d86927b77f14b6acc3d348a7ec9552c071bc2bfb39ca65",
+      "skillPath": "skills/better-ui/SKILL.md",
+      "source": "jakubkrehel/skills",
+      "sourceType": "github"
+    },
+    "better-writing": {
+      "commit": "db4bc36c5ad3689c880b638a9d97aefee2ce25d4",
+      "computedHash": "2a1272ec964d55720f0aa7b95bf198aa488099950f52f4dbd975906438b955af",
+      "skillPath": "skills/better-writing/SKILL.md",
+      "source": "jakubkrehel/skills",
+      "sourceType": "github"
+    },
+    "break": {
+      "commit": "db4bc36c5ad3689c880b638a9d97aefee2ce25d4",
+      "computedHash": "5b271c038fba2d4915c2fe0cf7d2922448f8a48c355b167072eb57fa54aec61c",
+      "skillPath": "skills/break/SKILL.md",
+      "source": "jakubkrehel/skills",
+      "sourceType": "github"
+    },
+    "build-design": {
+      "commit": "db4bc36c5ad3689c880b638a9d97aefee2ce25d4",
+      "computedHash": "78b640694e568d796dd9044256889d8b28853d98f3349dd08305ae9aeea4aaac",
+      "skillPath": "skills/build-design/SKILL.md",
+      "source": "jakubkrehel/skills",
+      "sourceType": "github"
+    },
+    "explain-interface": {
+      "commit": "db4bc36c5ad3689c880b638a9d97aefee2ce25d4",
+      "computedHash": "21ac62910306392f1ba935a1fd1d80dfd87e4ba0d83fefcfc3206043fd8d2c2e",
+      "skillPath": "skills/explain-interface/SKILL.md",
+      "source": "jakubkrehel/skills",
+      "sourceType": "github"
+    },
     "guide-swift-concurrency": {
-      "source": "Prisma-Labs-Dev/apple-skills",
-      "sourceType": "github",
+      "computedHash": "050eb8c3a6bf246efc1dd1aa6d68ee542f621f9b7065446a47b8089315ca72fd",
       "skillPath": "skills/guide-swift-concurrency/SKILL.md",
-      "computedHash": "c55bbc9c8a1e45272f78f5feed8f2fbe7c57da93936b262b7a04a51f9d02f3ec"
+      "source": "Prisma-Labs-Dev/apple-skills",
+      "sourceType": "github"
     },
     "guide-swiftui-performance-audit": {
-      "source": "Prisma-Labs-Dev/apple-skills",
-      "sourceType": "github",
+      "computedHash": "f5d7cfc5edb02139b67329cbe21de6b77ccfcc7c30c01f65a374a22b7df0c83d",
       "skillPath": "skills/guide-swiftui-performance-audit/SKILL.md",
-      "computedHash": "a9efe38c8b7e58ec7c3ec94503cd92e7de4a50b480c2d8c95168c7ea643f1ae2"
+      "source": "Prisma-Labs-Dev/apple-skills",
+      "sourceType": "github"
     },
     "hig": {
-      "source": "Prisma-Labs-Dev/apple-skills",
-      "sourceType": "github",
+      "computedHash": "f836268335044944ff29306e7401ad371792ee238546ad5508fb77b99deb51dd",
       "skillPath": "skills/hig/SKILL.md",
-      "computedHash": "3839609ff8a442600b64ff35c483b0c3297407647301f745a17e46bf7a0e2287"
+      "source": "Prisma-Labs-Dev/apple-skills",
+      "sourceType": "github"
+    },
+    "interface-review": {
+      "commit": "db4bc36c5ad3689c880b638a9d97aefee2ce25d4",
+      "computedHash": "77008a18d758ea6f18f72f650b3dde6f71522bedfa349d25d548ed5f0b9c3e5a",
+      "skillPath": "skills/interface-review/SKILL.md",
+      "source": "jakubkrehel/skills",
+      "sourceType": "github"
     },
     "ios-dev": {
-      "source": "Prisma-Labs-Dev/apple-skills",
-      "sourceType": "github",
+      "computedHash": "5fd3026a55b1c096ecd9d446f33f06417e6d3fbd939f3b857b5e59611d342959",
       "skillPath": "skills/ios-dev/SKILL.md",
-      "computedHash": "d82c2da5466dc076332491b932bdc5efb7fcb0e24583530bca41298f3d442495"
+      "source": "Prisma-Labs-Dev/apple-skills",
+      "sourceType": "github"
     },
     "ios-home-screen": {
-      "source": "ratul0/ios-ux-skills",
-      "sourceType": "github",
+      "computedHash": "b60605161189bc7345773a7e710f4a5d1a7bd6a149ca72ecbcedb5893a5a5ea0",
       "skillPath": "skills/ios-home-screen/SKILL.md",
-      "computedHash": "f92d54f78e98500c83db7b86e9e1bfc47900f14cccbc7f8b3a0cb1b24b1dbe9f"
+      "source": "ratul0/ios-ux-skills",
+      "sourceType": "github"
     },
     "ios-input-and-forms": {
-      "source": "ratul0/ios-ux-skills",
-      "sourceType": "github",
+      "computedHash": "cd82583df76febc3544c2d2ec99277ec644217864745685fd59b35715eae642d",
       "skillPath": "skills/ios-input-and-forms/SKILL.md",
-      "computedHash": "554cb6527566b70c1eea9ff53761d1f37ced7c3a37de0a27aa248c4d0dd399f5"
+      "source": "ratul0/ios-ux-skills",
+      "sourceType": "github"
     },
     "ios-motion": {
-      "source": "ratul0/ios-ux-skills",
-      "sourceType": "github",
+      "computedHash": "2d61118c2f40d6d628e7b0c752e0694a497578089b934a08abde154384af173e",
       "skillPath": "skills/ios-motion/SKILL.md",
-      "computedHash": "51ac66e195ff3fa5d5e563f7099737ca6e4029bf6082b10ebde01a0e40b95517"
+      "source": "ratul0/ios-ux-skills",
+      "sourceType": "github"
     },
     "ios-senior-ui-polish": {
-      "source": "ratul0/ios-ux-skills",
-      "sourceType": "github",
+      "computedHash": "fc59a711cbec5fbb21ad9143423201151cae96cd5ace68de961dca0012640bc8",
       "skillPath": "skills/ios-senior-ui-polish/SKILL.md",
-      "computedHash": "e250418212ade298a803e1f0f23bd6a97daf160ae4e929340590dcd732e55045"
+      "source": "ratul0/ios-ux-skills",
+      "sourceType": "github"
     },
     "ios-typography-and-dark-mode": {
-      "source": "ratul0/ios-ux-skills",
-      "sourceType": "github",
+      "computedHash": "56579f75b2bc0f23cba7c20837201e3004647855b68e56476391e23c70ec5345",
       "skillPath": "skills/ios-typography-and-dark-mode/SKILL.md",
-      "computedHash": "f597dcb5a896716c5f62290a3d6b53ce2bccfb1612f550b8ce7c6f756d26d0ef"
+      "source": "ratul0/ios-ux-skills",
+      "sourceType": "github"
+    },
+    "state-machine": {
+      "commit": "db4bc36c5ad3689c880b638a9d97aefee2ce25d4",
+      "computedHash": "36cc762e0b394918deb6785ece94a416996194f1c51df785ccea978fd6321625",
+      "skillPath": "skills/state-machine/SKILL.md",
+      "source": "jakubkrehel/skills",
+      "sourceType": "github"
     },
     "swift-concurrency-expert": {
-      "source": "Dimillian/Skills",
-      "sourceType": "github",
+      "computedHash": "9b752cdf9020e943751dc852b1a07d72050678643040f55bb34a8e6544d486bc",
       "skillPath": "swift-concurrency-expert/SKILL.md",
-      "computedHash": "638744d687dfc9fdde7a14f5496b053f409c7bc1b26c13a4a3c39cb0afb398f9"
+      "source": "Dimillian/Skills",
+      "sourceType": "github"
     },
     "swiftui": {
-      "source": "Prisma-Labs-Dev/apple-skills",
-      "sourceType": "github",
+      "computedHash": "0399f914f9184091539d2609727434dfdf8dda71a69379ffcde8a9fcf5ecabc4",
       "skillPath": "skills/swiftui/SKILL.md",
-      "computedHash": "6cf99e621883e39d0a03f7689a1ede1076c9e3ec7aaea9fbbd407c16e75562c6"
+      "source": "Prisma-Labs-Dev/apple-skills",
+      "sourceType": "github"
     },
     "swiftui-performance-audit": {
-      "source": "Dimillian/Skills",
-      "sourceType": "github",
+      "computedHash": "3f3609a42419b4917ce165ec46d0b60188202be18a1fcc5276d74ebe0bc0f064",
       "skillPath": "swiftui-performance-audit/SKILL.md",
-      "computedHash": "4c153a7401d4d878fad3b7b83ca3d29f43245f8404dd34b7beb400cdfcab46f7"
+      "source": "Dimillian/Skills",
+      "sourceType": "github"
     },
     "swiftui-ui-patterns": {
-      "source": "Dimillian/Skills",
-      "sourceType": "github",
+      "computedHash": "e23fe9ebf7353b70408a9582c90b7bb2eb8ccdf1ed53e704aff00af45add9986",
       "skillPath": "swiftui-ui-patterns/SKILL.md",
-      "computedHash": "f58d51fe4569f9eff10c45a4ed6859c9f5e3eefca7827e819de840141da67995"
+      "source": "Dimillian/Skills",
+      "sourceType": "github"
     },
     "swiftui-view-refactor": {
-      "source": "Dimillian/Skills",
-      "sourceType": "github",
+      "computedHash": "a8b2e2e01272490bd3d177c5095b25cd6cc8ceeed8805a0a2a5aa575436d6edd",
       "skillPath": "swiftui-view-refactor/SKILL.md",
-      "computedHash": "eefd3e1e72a17ca627f8e50fce173efafaa23eb66515f562f4b5fca88325cb33"
+      "source": "Dimillian/Skills",
+      "sourceType": "github"
+    },
+    "upskill": {
+      "commit": "db4bc36c5ad3689c880b638a9d97aefee2ce25d4",
+      "computedHash": "4fbebf3823e52e1515645f560cad8ed16e3ad63fd8c741d771f1c5851f497cf7",
+      "skillPath": "skills/upskill/SKILL.md",
+      "source": "jakubkrehel/skills",
+      "sourceType": "github"
+    },
+    "variant": {
+      "commit": "db4bc36c5ad3689c880b638a9d97aefee2ce25d4",
+      "computedHash": "9e37b7199cbb585cf6019cd66ee4dfa4abcf5ce27948fe0ccdcc98ca3705fa38",
+      "skillPath": "skills/variant/SKILL.md",
+      "source": "jakubkrehel/skills",
+      "sourceType": "github"
+    },
+    "viewport-audit": {
+      "commit": "db4bc36c5ad3689c880b638a9d97aefee2ce25d4",
+      "computedHash": "7d599e8c3367915f4d2f4dd3a0ec28126a4208ddffdba8f562c54c8581965779",
+      "skillPath": "skills/viewport-audit/SKILL.md",
+      "source": "jakubkrehel/skills",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }

@@ -9,25 +9,21 @@ import {
   StyleSheet,
   Modal,
   TextInput,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Keyboard,
 } from 'react-native';
 import {
-  Search,
-  Award,
-  Clock,
-  Ellipsis,
-  Workflow,
-  Plus,
-  X,
-  Check,
-  Play,
-  Pause,
-  Trash2,
-  Sliders,
-} from 'lucide-react-native';
+  ARLEN_ICON_STROKE,
+  ArlenAwardIcon,
+  ArlenClockIcon,
+  ArlenCloseIcon,
+  ArlenMoreIcon,
+  ArlenPlusIcon,
+  ArlenSearchIcon,
+  ArlenWorkflowIcon,
+} from '../components/ArlenIcons';
+import { EdgeBlurFade } from '../components/EdgeBlurFade';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EvoTheme } from '../theme/tokens';
 import { EvolingoHeader } from '../components/EvolingoHeader';
@@ -69,7 +65,7 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
   sidebarOpen,
   onToggleSidebar,
   onOpenProfile,
-  userName = 'David Miller',
+  userName = 'Dávid Márton',
   onStartPrompt,
 }) => {
   const insets = useSafeAreaInsets();
@@ -82,6 +78,7 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
   const [createModalKind, setCreateModalKind] = useState<'long' | 'recurring' | null>(null);
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskSubtitle, setNewTaskSubtitle] = useState('');
+  const [titleError, setTitleError] = useState(false);
 
   useEffect(() => {
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
@@ -178,9 +175,10 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
 
   const handleCreateTask = () => {
     if (!newTaskTitle.trim()) {
-      Alert.alert('Required Field', 'Please enter a task title.');
+      setTitleError(true);
       return;
     }
+    setTitleError(false);
 
     const newTask: EvolingoTask = {
       id: `task-${Date.now()}`,
@@ -215,9 +213,10 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
 
   return (
     <View style={styles.container}>
-      {/* Top Safe Area & EvolingoHeader with 58pt spacing */}
-      <View style={{ paddingTop: Math.max(insets.top, 58) }}>
+      {/* Top Safe Area & EvolingoHeader */}
+      <View style={{ paddingTop: Math.max(insets.top, 12) }}>
         <EvolingoHeader
+          title="Schedule"
           sidebarOpen={sidebarOpen}
           onToggleSidebar={onToggleSidebar}
           onOpenProfile={onOpenProfile}
@@ -239,6 +238,9 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
                 style={[styles.tabButton, isSelected && styles.tabButtonActive]}
                 onPress={() => setSelectedTab(tab.key)}
                 activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityState={{ selected: isSelected }}
+                accessibilityLabel={tab.label}
               >
                 <Text
                   style={[
@@ -256,63 +258,71 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
         <View style={styles.hairlineDivider} />
 
         {/* Task Cards List */}
-        <FlashList
-          data={visibleTasks}
-          keyExtractor={(task) => task.id}
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-          ListEmptyComponent={<View style={styles.emptyState}>
-              <Clock size={32} color="#C7C7CC" strokeWidth={1.5} />
-              <Text style={styles.emptyTitle}>No {selectedTab} tasks</Text>
-              <Text style={styles.emptySubtitle}>
-                Create a new task below or ask the AI agent to automate one.
-              </Text>
-            </View>}
-          renderItem={({ item: task }) => <TaskRow task={task} handleTaskMenu={handleTaskMenu} />}
-        />
-
-        {/* Quick Action Pills above Composer */}
-        <View style={styles.quickActionsBar}>
-          <TouchableOpacity
-            style={styles.longTaskPill}
-            onPress={() => setCreateModalKind('long')}
-            activeOpacity={0.7}
-          >
-            <Workflow size={15} color="#1C1C1F" strokeWidth={2.0} />
-            <Text style={styles.longTaskPillText}>Long task</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.newTaskPill}
-            onPress={() => setCreateModalKind('recurring')}
-            activeOpacity={0.8}
-          >
-            <Plus size={15} color="#FFFFFF" strokeWidth={2.4} />
-            <Text style={styles.newTaskPillText}>New task</Text>
-          </TouchableOpacity>
+        <View style={styles.listWrap}>
+          <FlashList
+            data={visibleTasks}
+            keyExtractor={(task) => task.id}
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+            bounces
+            directionalLockEnabled
+            showsVerticalScrollIndicator={false}
+            ListEmptyComponent={<View style={styles.emptyState}>
+                <ArlenClockIcon size={32} color={EvoTheme.colors.secondary} strokeWidth={ARLEN_ICON_STROKE} />
+                <Text style={styles.emptyTitle}>No {selectedTab} tasks</Text>
+                <Text style={styles.emptySubtitle}>
+                  Create a new task below or ask the AI agent to automate one.
+                </Text>
+              </View>}
+            renderItem={({ item: task }) => <TaskRow task={task} handleTaskMenu={handleTaskMenu} />}
+          />
+          <EdgeBlurFade edge="bottom" height={24} tint="#FFFFFF" intensity={20} />
         </View>
 
         {/* Floating Liquid Glass Composer */}
-        <View
-          style={[
-            styles.composerWrapper,
-            {
-              paddingBottom: isKeyboardVisible
-                ? 8
-                : Math.max(insets.bottom, 12),
-            },
-          ]}
-        >
-          <LiquidGlassComposer
-            value={composerText}
-            onChangeText={setComposerText}
-            onSend={handleSendPrompt}
-            placeholder="Ask anything…"
-            onPressPlus={() => setCreateModalKind('long')}
-            activeMode={activeMode}
-            onChangeMode={setActiveMode}
-          />
+        <View style={styles.bottomDock}>
+          <View style={styles.quickActionsBar}>
+            <TouchableOpacity
+              style={styles.longTaskPill}
+              onPress={() => setCreateModalKind('long')}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Create long task"
+            >
+              <ArlenWorkflowIcon size={15} color={EvoTheme.colors.ink} strokeWidth={ARLEN_ICON_STROKE} />
+              <Text style={styles.longTaskPillText}>Long task</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.newTaskPill}
+              onPress={() => setCreateModalKind('recurring')}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel="Create new task"
+            >
+              <ArlenPlusIcon size={15} color="#FFFFFF" strokeWidth={ARLEN_ICON_STROKE} />
+              <Text style={styles.newTaskPillText}>New task</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View
+            style={[
+              styles.composerWrapper,
+              {
+                paddingBottom: isKeyboardVisible ? 8 : 6,
+              },
+            ]}
+          >
+            <LiquidGlassComposer
+              value={composerText}
+              onChangeText={setComposerText}
+              onSend={handleSendPrompt}
+              placeholder="Ask anything"
+              onPressPlus={() => setCreateModalKind('long')}
+              activeMode={activeMode}
+              onChangeMode={setActiveMode}
+            />
+          </View>
         </View>
       </KeyboardAvoidingView>
 
@@ -333,10 +343,15 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
                 {createModalKind === 'long' ? 'New Long-Running Task' : 'New Recurring Task'}
               </Text>
               <TouchableOpacity
-                onPress={() => setCreateModalKind(null)}
+                onPress={() => {
+                  setCreateModalKind(null);
+                  setTitleError(false);
+                }}
                 style={styles.modalClose}
+                accessibilityRole="button"
+                accessibilityLabel="Close"
               >
-                <X size={20} color="#8E8E93" />
+                <ArlenCloseIcon size={20} color={EvoTheme.colors.secondary} strokeWidth={ARLEN_ICON_STROKE} />
               </TouchableOpacity>
             </View>
 
@@ -345,9 +360,18 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
               placeholder="Task name (e.g., Biology Literature Review)"
               placeholderTextColor="#8E8E93"
               value={newTaskTitle}
-              onChangeText={setNewTaskTitle}
+              onChangeText={(text) => {
+                setNewTaskTitle(text);
+                if (text.trim()) setTitleError(false);
+              }}
               autoFocus
+              accessibilityLabel="Task name"
             />
+            {titleError && (
+              <Text style={styles.modalError} accessibilityLiveRegion="polite">
+                Please enter a task title.
+              </Text>
+            )}
 
             <TextInput
               style={styles.modalInput}
@@ -355,12 +379,18 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
               placeholderTextColor="#8E8E93"
               value={newTaskSubtitle}
               onChangeText={setNewTaskSubtitle}
+              accessibilityLabel="Subtitle or cadence"
             />
 
             <View style={styles.modalActions}>
               <TouchableOpacity
                 style={styles.cancelBtn}
-                onPress={() => setCreateModalKind(null)}
+                onPress={() => {
+                  setCreateModalKind(null);
+                  setTitleError(false);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Cancel"
               >
                 <Text style={styles.cancelBtnText}>Cancel</Text>
               </TouchableOpacity>
@@ -368,6 +398,8 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
               <TouchableOpacity
                 style={styles.createBtn}
                 onPress={handleCreateTask}
+                accessibilityRole="button"
+                accessibilityLabel="Create task"
               >
                 <Text style={styles.createBtnText}>Create Task</Text>
               </TouchableOpacity>
@@ -392,11 +424,11 @@ const TaskRow = React.memo(function TaskRow({task, handleTaskMenu}: { task: Evol
       <View style={styles.taskTopRow}>
         <View style={styles.iconTile}>
           {task.iconKind === 'search' ? (
-            <Search size={20} color="#1C1C1F" strokeWidth={2.0} />
+            <ArlenSearchIcon size={20} color={EvoTheme.colors.ink} strokeWidth={ARLEN_ICON_STROKE} />
           ) : task.iconKind === 'award' ? (
-            <Award size={20} color="#1C1C1F" strokeWidth={2.0} />
+            <ArlenAwardIcon size={20} color={EvoTheme.colors.ink} strokeWidth={ARLEN_ICON_STROKE} />
           ) : (
-            <Clock size={20} color="#1C1C1F" strokeWidth={2.0} />
+            <ArlenClockIcon size={20} color={EvoTheme.colors.ink} strokeWidth={ARLEN_ICON_STROKE} />
           )}
         </View>
 
@@ -409,8 +441,10 @@ const TaskRow = React.memo(function TaskRow({task, handleTaskMenu}: { task: Evol
           style={styles.menuHit}
           onPress={() => handleTaskMenu(task)}
           activeOpacity={0.6}
+          accessibilityRole="button"
+          accessibilityLabel={`${task.title} actions`}
         >
-          <Ellipsis size={18} color="#8E8E93" strokeWidth={1.8} />
+          <ArlenMoreIcon size={18} color={EvoTheme.colors.secondary} strokeWidth={ARLEN_ICON_STROKE} />
         </TouchableOpacity>
       </View>
 
@@ -437,49 +471,57 @@ const TaskRow = React.memo(function TaskRow({task, handleTaskMenu}: { task: Evol
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: EvoTheme.colors.canvas,
   },
   keyboardContainer: {
     flex: 1,
   },
   tabBar: {
     flexDirection: 'row',
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 10,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 8,
     gap: 8,
   },
   tabButton: {
-    paddingHorizontal: 18,
+    minHeight: 38,
+    paddingHorizontal: 16,
     paddingVertical: 8,
-    borderRadius: 20,
+    borderRadius: 16,
     backgroundColor: 'transparent',
+    justifyContent: 'center',
   },
   tabButtonActive: {
-    backgroundColor: '#F2F2F4',
+    backgroundColor: EvoTheme.colors.ink,
   },
   tabLabel: {
-    fontSize: 15,
+    fontSize: 14.5,
     fontWeight: '500',
-    color: '#8E8E93',
+    color: EvoTheme.colors.secondary,
   },
   tabLabelActive: {
-    fontWeight: '700',
-    color: '#1C1C1F',
+    fontWeight: '600',
+    color: '#FFFFFF',
   },
   hairlineDivider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: '#EFEFF1',
-    marginHorizontal: 20,
-    marginBottom: 12,
+    height: 1,
+    backgroundColor: EvoTheme.colors.line,
+    marginHorizontal: 16,
+    marginBottom: 8,
+  },
+  listWrap: {
+    flex: 1,
+    position: 'relative',
+    overflow: 'hidden',
   },
   scroll: {
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 20,
-    paddingBottom: 16,
-    gap: 14,
+    paddingHorizontal: 16,
+    paddingTop: 6,
+    paddingBottom: 44,
+    gap: 12,
   },
   emptyState: {
     alignItems: 'center',
@@ -502,14 +544,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#EFEFF1',
+    borderColor: EvoTheme.colors.line,
     paddingHorizontal: 16,
     paddingVertical: 14,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
   },
   taskTopRow: {
     flexDirection: 'row',
@@ -519,7 +556,7 @@ const styles = StyleSheet.create({
     width: 46,
     height: 46,
     borderRadius: 14,
-    backgroundColor: '#F5F5F7',
+    backgroundColor: EvoTheme.colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 14,
@@ -528,19 +565,19 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   taskTitle: {
-    fontSize: 16.5,
-    fontWeight: '700',
-    color: '#1C1C1F',
+    fontSize: 16,
+    fontWeight: '600',
+    color: EvoTheme.colors.ink,
     marginBottom: 3,
   },
   taskSubtitle: {
     fontSize: 13,
     fontWeight: '500',
-    color: '#8E8E93',
+    color: EvoTheme.colors.secondary,
   },
   menuHit: {
-    width: 36,
-    height: 36,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -564,38 +601,45 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     color: '#8E8E93',
   },
+  bottomDock: {
+    flexShrink: 0,
+    backgroundColor: '#FFFFFF',
+  },
   quickActionsBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-end',
-    paddingHorizontal: 20,
-    paddingVertical: 8,
+    paddingHorizontal: 16,
+    paddingTop: 6,
+    paddingBottom: 6,
     gap: 10,
   },
   longTaskPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 16,
-    paddingVertical: 9,
-    borderRadius: 20,
+    minHeight: 38,
+    paddingHorizontal: 15,
+    paddingVertical: 8,
+    borderRadius: 16,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E5E5EA',
+    borderColor: EvoTheme.colors.line,
   },
   longTaskPillText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#1C1C1F',
+    color: EvoTheme.colors.ink,
   },
   newTaskPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 16,
-    paddingVertical: 9,
-    borderRadius: 20,
-    backgroundColor: '#202127',
+    minHeight: 38,
+    paddingHorizontal: 15,
+    paddingVertical: 8,
+    borderRadius: 16,
+    backgroundColor: EvoTheme.colors.ink,
   },
   newTaskPillText: {
     fontSize: 14,
@@ -603,7 +647,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   composerWrapper: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingTop: 4,
     backgroundColor: 'transparent',
   },
@@ -631,7 +675,16 @@ const styles = StyleSheet.create({
     color: '#1C1C1F',
   },
   modalClose: {
-    padding: 4,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalError: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#FF3B30',
+    marginTop: 6,
   },
   modalInput: {
     height: 48,
