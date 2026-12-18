@@ -1251,7 +1251,7 @@ function AppShell() {
 
   return (
       <View style={styles.root}>
-        <StatusBar style="dark" />
+        <StatusBar barStyle="dark-content" />
 
         {/* Secondary Layer: Off-Canvas Sidebar */}
         <Animated.View
