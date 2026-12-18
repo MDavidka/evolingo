@@ -13,7 +13,7 @@ The new `native-rn/package.json` must not depend on `expo`, `expo-*`, `expo/tsco
 | `expo/tsconfig.base` | `ios/tsconfig.json` | Standalone strict TS config based on the RN template. |
 | `expo/metro-config` | `ios/metro.config.js` | RN Metro default config; deliberately port only required custom resolver/transformer behavior. |
 | `agent-simulator/runtime/inspector-bridge`, Metro plugin | `ios/index.ts`, `ios/metro.config.js` | Audit as development tooling. Do not carry Expo-specific bootstrap into production. Preserve any required agent-streaming UI/API separately. |
-| Metro `/api/arlen` middleware | `ios/metro.config.js`, `ios/server/arlen-api` | Move API behavior to a real backend service or an explicitly development-only server. Metro must only serve JS assets in the new app. |
+| Metro `/api/arlen` middleware | `ios/metro.config.js`, `ios/server/arlen-api.js` | Move API behavior from `ios/server/arlen-api.js` to a separately deployed trusted backend. Metro must only serve JS assets in the new app. The source currently contains exposed fallback credentials; see `migration/SECURITY_FINDINGS.md` and rotate them before backend deployment. |
 
 ## Native capabilities
 
@@ -26,7 +26,7 @@ The new `native-rn/package.json` must not depend on `expo`, `expo-*`, `expo/tsco
 | `expo-image-picker` | `ImagesScreen.tsx`, `ProfileScreen.tsx`, `ChatScreen.tsx`, `CoworkDetail.tsx`, `LibraryScreen.tsx` | Native photo picker library; configure iOS usage strings and Android permissions using native project files. Preserve crop/aspect/quality/cancel semantics. |
 | `expo-document-picker` | `ChatScreen.tsx`, `CoworkDetail.tsx`, `LibraryScreen.tsx` | Native document picker; preserve multiple selection, MIME filters, cache-copy behavior and returned URI metadata. |
 | `expo-media-library` | `ChatScreen.tsx` | Native media library integration only for the actual feature that uses it; request granular permissions and preserve save/read behavior. |
-| `expo-clipboard` | `ChatScreen.tsx` | RN clipboard package or a small native clipboard module. Preserve copy feedback. |
+| `expo-clipboard` | `ChatScreen.tsx`, `CoworkScreen.tsx` | RN clipboard package or a small native clipboard module. Preserve copy feedback. |
 | `expo-speech` | `ChatScreen.tsx` | Native TTS library; preserve language, rate, pitch, stop/cancel and queue semantics. |
 | `expo-speech-recognition` | `ios/src/components/voiceDictation.ts` | Native speech-recognition package or dedicated TurboModule. Keep `startDictation` callback contract, interim/final transcript handling, permission errors, stop and abort. |
 | `expo-linear-gradient` | `AnimatedOrb.tsx`, `EdgeBlurFade.tsx`, `LoginScreen.tsx`, `ImagesScreen.tsx`, `AttachGlassMenu.tsx`, `agent-streaming-rn/TextShimmer.tsx` | Non-Expo native gradient library or a small native view; preserve locations, angle, colors and animated behavior. |
