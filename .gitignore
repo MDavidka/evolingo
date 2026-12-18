@@ -16,3 +16,5 @@ ios/.bsp/
 ios/.icon-tools/
 
 .next-arlen-validation/
+ios/.expo/
+ios/artifacts/
