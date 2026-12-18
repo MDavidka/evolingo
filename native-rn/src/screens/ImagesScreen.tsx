@@ -1,6 +1,6 @@
 import * as Haptics from '../native/haptics';
 import { Image as ExpoImage } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
+import * as ImagePicker from '../native/imagePicker';
 import { LinearGradient } from 'react-native-linear-gradient';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {

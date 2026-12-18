@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Image } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
+import * as ImagePicker from '../native/imagePicker';
 import React, { useEffect, useState } from 'react';
 import {
   Pressable,

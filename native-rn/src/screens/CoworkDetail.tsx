@@ -1,5 +1,5 @@
-import * as DocumentPicker from 'expo-document-picker';
-import * as ImagePicker from 'expo-image-picker';
+import * as DocumentPicker from '../native/documentPicker';
+import * as ImagePicker from '../native/imagePicker';
 import React, { useMemo, useRef, useState } from 'react';
 import {
   Modal,

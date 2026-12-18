@@ -39,13 +39,13 @@ import {
   ArlenPlusIcon,
   ArlenSettingsIcon,
 } from '../components/ArlenIcons';
-import * as DocumentPicker from 'expo-document-picker';
-import * as ImagePicker from 'expo-image-picker';
+import * as DocumentPicker from '../native/documentPicker';
+import * as ImagePicker from '../native/imagePicker';
 import { Image as ExpoImage } from 'react-native';
-import * as MediaLibrary from 'expo-media-library';
+import * as MediaLibrary from '../native/mediaLibrary';
 import { AttachGlassMenu, type AttachGlassMenuProps } from '../components/AttachGlassMenu';
-import * as Clipboard from 'expo-clipboard';
-import * as Speech from 'expo-speech';
+import * as Clipboard from '../native/clipboard';
+import * as Speech from '../native/speech';
 import * as Haptics from '../native/haptics';
 import { SvgXml } from 'react-native-svg';
 import { CONNECTOR_SVGS, type ConnectorId } from '../components/connectorLogos';

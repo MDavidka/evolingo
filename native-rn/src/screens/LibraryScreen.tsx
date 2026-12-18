@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as DocumentPicker from 'expo-document-picker';
+import * as DocumentPicker from '../native/documentPicker';
 import { Image as ExpoImage } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
+import * as ImagePicker from '../native/imagePicker';
 import { FlashList } from '@shopify/flash-list';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
