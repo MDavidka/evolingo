@@ -38,7 +38,7 @@ const CODER_DEFS = {
     installCmd:
       'export PATH="$HOME/.local/bin:$HOME/.npm-global/bin:$PATH"; command -v antigravity >/dev/null 2>&1 || command -v agy >/dev/null 2>&1 || curl -fsSL https://antigravity.google/cli/install.sh | bash',
     verifyCmd:
-      'export PATH="$HOME/.local/bin:$HOME/.npm-global/bin:$PATH"; command -v antigravity || command -v agy || ls "$HOME/.local/bin/antigravity" "$HOME/.local/bin/agy" "$HOME/.npm-global/bin/antigravity" "$HOME/.npm-global/bin/agy" 2>/dev/null',
+      'export PATH="/usr/local/bin:/root/.local/bin:/root/.gemini/antigravity-cli/bin:$HOME/.local/bin:$HOME/.npm-global/bin:$PATH"; command -v antigravity || command -v agy || ls /root/.local/bin/agy /root/.gemini/antigravity-cli/bin/agy "$HOME/.local/bin/antigravity" "$HOME/.local/bin/agy" 2>/dev/null',
   },
   'claude-code': {
     id: 'claude-code',
@@ -62,9 +62,9 @@ const CODER_DEFS = {
     id: 'commandcode',
     name: 'CommandCode',
     installCmd:
-      'export PATH="$HOME/.local/bin:$HOME/.npm-global/bin:$PATH"; command -v commandcode >/dev/null 2>&1 || command -v cmd >/dev/null 2>&1 || curl -fsSL https://commandcode.ai/install.sh | bash',
+      'export PATH="/usr/local/bin:/root/.local/bin:$HOME/.local/bin:$HOME/.npm-global/bin:$PATH"; command -v command-code >/dev/null 2>&1 || command -v commandcode >/dev/null 2>&1 || command -v cmd >/dev/null 2>&1 || curl -fsSL https://commandcode.ai/install.sh | bash',
     verifyCmd:
-      'export PATH="$HOME/.local/bin:$HOME/.npm-global/bin:$PATH"; command -v commandcode || command -v cmd || ls "$HOME/.local/bin/commandcode" "$HOME/.npm-global/bin/commandcode" 2>/dev/null',
+      'export PATH="/usr/local/bin:/root/.local/bin:$HOME/.local/bin:$HOME/.npm-global/bin:$PATH"; command -v command-code || command -v commandcode || command -v cmd || ls /usr/local/bin/command-code /usr/local/bin/commandcode /usr/local/bin/cmd "$HOME/.local/bin/command-code" "$HOME/.local/bin/commandcode" 2>/dev/null',
   },
 };
 
