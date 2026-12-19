@@ -8,7 +8,13 @@ export function BlurView(
     blurMethod?: string;
   }
 ) {
-  return <LiquidGlassView {...props} />;
+  return (
+    <LiquidGlassView
+      cornerRadius={0}
+      {...props}
+      style={[{ borderWidth: 0 }, props.style]}
+    />
+  );
 }
 
 export function GlassView(

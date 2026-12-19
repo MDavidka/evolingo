@@ -123,21 +123,16 @@ export const EdgeBlurFade: React.FC<EdgeBlurFadeProps> = ({
         <BlurView
           intensity={intensity}
           tint="light"
+          cornerRadius={0}
           style={[StyleSheet.absoluteFill, webMaskStyle]}
         />
       ) : (
-        strips.map((strip, index) => (
-          <BlurView
-            key={`${strip.stripHeight}-${strip.stripIntensity}-${index}`}
-            intensity={strip.stripIntensity}
-            tint="light"
-            style={[
-              styles.nativeStrip,
-              anchorEdge,
-              { height: strip.stripHeight },
-            ]}
-          />
-        ))
+        <BlurView
+          intensity={intensity}
+          tint="light"
+          cornerRadius={0}
+          style={[styles.nativeStrip, anchorEdge, { height: Math.round(height * solid) }]}
+        />
       )}
       <LinearGradient
         colors={
