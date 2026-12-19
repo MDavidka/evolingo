@@ -58,6 +58,14 @@ const CODER_DEFS = {
     installCmd: 'command -v cursor-agent >/dev/null 2>&1 || curl -fsSL https://cursor.com/install | bash',
     verifyCmd: 'which cursor-agent || ls "$HOME/.local/bin/cursor-agent"',
   },
+  commandcode: {
+    id: 'commandcode',
+    name: 'CommandCode',
+    installCmd:
+      'export PATH="$HOME/.local/bin:$HOME/.npm-global/bin:$PATH"; command -v commandcode >/dev/null 2>&1 || command -v cmd >/dev/null 2>&1 || curl -fsSL https://commandcode.ai/install.sh | bash',
+    verifyCmd:
+      'export PATH="$HOME/.local/bin:$HOME/.npm-global/bin:$PATH"; command -v commandcode || command -v cmd || ls "$HOME/.local/bin/commandcode" "$HOME/.npm-global/bin/commandcode" 2>/dev/null',
+  },
 };
 
 let cachedClient = null;
