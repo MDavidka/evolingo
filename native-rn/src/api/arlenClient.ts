@@ -1,4 +1,4 @@
-import { NativeModules, Platform } from 'react-native';
+import { AppState, NativeModules, Platform } from 'react-native';
 import type { ProviderId } from '../components/providerLogos';
 import type { ServerProviderId } from '../components/serverProviderLogos';
 
@@ -685,7 +685,7 @@ export function streamOrbCoderRun(
     ) => void;
   }
 ): { stop: () => Promise<void> } {
-  const RETRY_DELAYS = [700, 1400, 2500];
+  const RETRY_DELAYS = [600, 1200, 2500, 5000, 8000, 12000];
   let closed = false;
   let activeRunId: string | null = null;
   let activeBaseUrl: string | undefined;
@@ -705,7 +705,7 @@ export function streamOrbCoderRun(
     }
   };
 
-  const cleanupTimers = () => {
+  let cleanupTimers = () => {
     cancelFlush();
     if (pollTimer) {
       clearTimeout(pollTimer);
@@ -941,7 +941,9 @@ export function streamOrbCoderRun(
   const scheduleReconnectOrFallback = (runId: string, baseUrl: string) => {
     if (closed || reconnectTimer || pollTimer) return;
     if (retryCount < RETRY_DELAYS.length) {
-      const delay = RETRY_DELAYS[retryCount];
+      const baseDelay = RETRY_DELAYS[retryCount];
+      const jitter = Math.round(baseDelay * 0.2 * Math.random());
+      const delay = baseDelay + jitter;
       retryCount += 1;
       reconnectTimer = setTimeout(() => {
         reconnectTimer = null;
@@ -1060,6 +1062,22 @@ export function streamOrbCoderRun(
         finishFromSnapshot(started.run, started.session, null);
         return;
       }
+
+      const appStateSub = AppState.addEventListener('change', (nextState) => {
+        if (nextState === 'active' && !closed && activeRunId && activeBaseUrl) {
+          retryCount = 0;
+          if (!esRef && !xhrRef && !reconnectTimer) {
+            connectSse(activeRunId, activeBaseUrl);
+          }
+        }
+      });
+      const origStop = cleanupTimers;
+      cleanupTimers = () => {
+        try {
+          appStateSub.remove();
+        } catch {}
+        origStop();
+      };
 
       connectSse(started.runId, started.baseUrl);
     } catch (err) {

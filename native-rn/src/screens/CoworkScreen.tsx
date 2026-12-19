@@ -3,6 +3,7 @@ import * as Clipboard from '../native/clipboard';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Modal,
   Platform,
   Pressable,
@@ -13,6 +14,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { launchImageLibraryAsync } from '../native/imagePicker';
 import Animated, {
   FadeIn,
   FadeInDown,
@@ -133,6 +135,45 @@ const CODER_SHORT_SUBTITLES: Record<ProviderId, string> = {
   codex: 'OpenAI',
   cursor: 'Cursor AI',
   commandcode: 'CommandCode',
+};
+
+const CODER_SLASH_COMMANDS: Record<ProviderId, Array<{ cmd: string; desc: string }>> = {
+  antigravity: [
+    { cmd: '/plan', desc: 'Step-by-step plan before execution' },
+    { cmd: '/goal', desc: 'Autonomous long-running mode' },
+    { cmd: '/compact', desc: 'Summarize and free context' },
+    { cmd: '/boost', desc: 'Deep thinking and verification' },
+    { cmd: '/grill-me', desc: 'Resolve design decisions' },
+    { cmd: '/learn', desc: 'Save setup instructions' },
+  ],
+  'claude-code': [
+    { cmd: '/compact', desc: 'Compact conversation context' },
+    { cmd: '/clear', desc: 'Clear current session' },
+    { cmd: '/review', desc: 'Review code changes' },
+    { cmd: '/cost', desc: 'Show token usage and cost' },
+    { cmd: '/init', desc: 'Initialize CLAUDE.md' },
+    { cmd: '/doctor', desc: 'Check installation health' },
+  ],
+  codex: [
+    { cmd: '/model', desc: 'Switch active model' },
+    { cmd: '/approval', desc: 'Change approval policy' },
+    { cmd: '/diff', desc: 'Show workspace git diff' },
+    { cmd: '/compact', desc: 'Compact thread context' },
+    { cmd: '/status', desc: 'Show session status' },
+  ],
+  cursor: [
+    { cmd: '/plan', desc: 'Create implementation plan' },
+    { cmd: '/edit', desc: 'Apply focused code edits' },
+    { cmd: '/review', desc: 'Review diffs and issues' },
+    { cmd: '/fix', desc: 'Diagnose and fix errors' },
+  ],
+  commandcode: [
+    { cmd: '/help', desc: 'List CommandCode commands' },
+    { cmd: '/model', desc: 'Switch active model' },
+    { cmd: '/clear', desc: 'Clear conversation history' },
+    { cmd: '/compact', desc: 'Compact context window' },
+    { cmd: '/status', desc: 'Check CLI and auth status' },
+  ],
 };
 
 const HAPTICS_PROFILE_OPTIONS: Array<{ value: HapticsProfile; label: string }> = [
@@ -398,6 +439,7 @@ export const CoworkScreen: React.FC<CoworkScreenProps> = ({
   const [orbSettingsOpen, setOrbSettingsOpen] = useState(false);
   const [quickSheetOpen, setQuickSheetOpen] = useState(false);
   const [terminalOpen, setTerminalOpen] = useState(false);
+  const [orbImage, setOrbImage] = useState<{ uri: string; name: string } | null>(null);
   const [terminalReturnToSettings, setTerminalReturnToSettings] = useState(false);
 
   const [compactAccounts, setCompactAccounts] = useState<CoderAccount[]>([]);
@@ -896,9 +938,11 @@ export const CoworkScreen: React.FC<CoworkScreenProps> = ({
       return;
     }
     const presets: Partial<Record<ProviderId, string[]>> = {
+      antigravity: ['gemini-2.5-pro', 'gemini-2.5-flash', 'claude-sonnet'],
       'claude-code': ['sonnet', 'opus', 'haiku'],
-      codex: ['gpt-5'],
-      cursor: ['gpt-5'],
+      codex: ['gpt-5', 'o3'],
+      cursor: ['gpt-5', 'claude-sonnet'],
+      commandcode: ['sonnet', 'opus', 'gpt-5', 'gemini-2.5-pro'],
     };
     const options = ['Default'];
     for (const preset of presets[activeCoder.coderId] ?? []) {
@@ -1630,19 +1674,90 @@ export const CoworkScreen: React.FC<CoworkScreenProps> = ({
       <Animated.View
         style={[styles.orbComposerWrap, { bottom: composerBottom }, composerKeyboardStyle]}
       >
+        {activeCoder && composerText.startsWith('/') && (
+          <View style={styles.orbSlashBox}>
+            {(CODER_SLASH_COMMANDS[activeCoder.coderId] ?? [])
+              .filter((item) =>
+                item.cmd.toLowerCase().includes(composerText.trim().toLowerCase())
+              )
+              .slice(0, 5)
+              .map((item) => (
+                <Pressable
+                  key={item.cmd}
+                  onPress={() => {
+                    fireHaptic('select');
+                    setComposerText(`${item.cmd} `);
+                  }}
+                  style={({ pressed }) => [styles.orbSlashRow, pressed && styles.pressed]}
+                >
+                  <Text style={styles.orbSlashCmd}>{item.cmd}</Text>
+                  <Text style={styles.orbSlashDesc} numberOfLines={1}>
+                    {item.desc}
+                  </Text>
+                </Pressable>
+              ))}
+          </View>
+        )}
+        {orbImage && (
+          <View style={styles.orbImagePreviewRow}>
+            <Image source={{ uri: orbImage.uri }} style={styles.orbImageThumb} />
+            <Text style={styles.orbImageName} numberOfLines={1}>
+              {orbImage.name}
+            </Text>
+            <Pressable
+              onPress={() => setOrbImage(null)}
+              hitSlop={8}
+              style={styles.orbImageRemove}
+            >
+              <Text style={styles.orbImageRemoveText}>✕</Text>
+            </Pressable>
+          </View>
+        )}
         <LiquidGlassComposer
           variant="orb"
           modelLabel={activeCoder ? coderModel ?? 'Default' : undefined}
           onPressModel={handlePressModel}
           value={composerText}
           onChangeText={setComposerText}
-          onSend={() => void sendToActiveCoder(composerText)}
+          onSend={() => {
+            const imgNote = orbImage ? `\n[Image attached: ${orbImage.name} (${orbImage.uri})]` : '';
+            const payloadText = `${composerText.trim()}${imgNote}`.trim();
+            setOrbImage(null);
+            void sendToActiveCoder(payloadText);
+          }}
           placeholder={
             inSessionView && activeCoder ? `Reply to ${activeCoder.name}…` : 'Ask anything'
           }
           isStreaming={sendingMessage}
           onStopStreaming={handleStopStreaming}
-          onPressPlus={handleComposerPlus}
+          onPressPlus={() => {
+            fireHaptic('tap');
+            if (!activeServer) {
+              setAddServerOpen(true);
+              return;
+            }
+            showActions('Orb actions', undefined, [
+              {
+                text: 'Attach image',
+                onPress: async () => {
+                  const res = await launchImageLibraryAsync();
+                  const asset = !res.canceled && res.assets?.[0];
+                  if (asset?.uri) {
+                    setOrbImage({ uri: asset.uri, name: asset.fileName || 'image.jpg' });
+                  }
+                },
+              },
+              {
+                text: 'Open terminal',
+                onPress: () => openTerminalFromHome(),
+              },
+              {
+                text: 'Quick settings',
+                onPress: () => handleComposerPlus(),
+              },
+              { text: 'Cancel', style: 'cancel' },
+            ]);
+          }}
         />
       </Animated.View>
 
@@ -4148,6 +4263,53 @@ const OrbTerminalModal: React.FC<{
         </ScrollView>
       </View>
 
+      <View style={styles.terminalAccessoryBar}>
+        <View style={styles.terminalAccessoryPill}>
+          {(['esc', 'ctrl-c', 'tab'] as const).map((k) => (
+            <Pressable
+              key={k}
+              onPress={() => {
+                playOrbHaptic('tap', hapticsEnabled, hapticsProfile);
+                if (k === 'ctrl-c') void sendCommand('\x03');
+                else if (k === 'esc') void sendCommand('\x1b');
+                else setInput((prev) => `${prev}\t`);
+              }}
+              style={({ pressed }) => [styles.terminalAccessoryKey, pressed && styles.pressed]}
+            >
+              <Text style={styles.terminalAccessoryText}>{k === 'ctrl-c' ? 'ctrl' : k}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <View style={styles.terminalAccessoryPill}>
+          {['~', '|', '/'].map((sym) => (
+            <Pressable
+              key={sym}
+              onPress={() => {
+                playOrbHaptic('tap', hapticsEnabled, hapticsProfile);
+                setInput((prev) => `${prev}${sym}`);
+              }}
+              style={({ pressed }) => [styles.terminalAccessoryKey, pressed && styles.pressed]}
+            >
+              <Text style={styles.terminalAccessoryText}>{sym}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <View style={styles.terminalAccessoryPill}>
+          {['↑', '↓'].map((arrow) => (
+            <Pressable
+              key={arrow}
+              onPress={() => {
+                playOrbHaptic('tap', hapticsEnabled, hapticsProfile);
+                void sendCommand(arrow === '↑' ? '\x1b[A' : '\x1b[B');
+              }}
+              style={({ pressed }) => [styles.terminalAccessoryKey, pressed && styles.pressed]}
+            >
+              <Text style={styles.terminalAccessoryText}>{arrow}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+
       <View style={[styles.terminalQuickScroll, styles.terminalQuickRow]}>
         {TERMINAL_QUICK_COMMANDS.map((cmd) => (
           <TactilePressable
@@ -6340,5 +6502,101 @@ const styles = StyleSheet.create({
     fontSize: 14.5,
     fontWeight: '600',
     color: '#101010',
+  },
+  orbSlashBox: {
+    marginHorizontal: 16,
+    marginBottom: 8,
+    borderRadius: 18,
+    backgroundColor: 'rgba(255,255,255,0.96)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(0,0,0,0.08)',
+    paddingVertical: 6,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
+    elevation: 6,
+  },
+  orbSlashRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    gap: 10,
+  },
+  orbSlashCmd: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#101010',
+  },
+  orbSlashDesc: {
+    flex: 1,
+    fontSize: 12.5,
+    color: '#6E6E73',
+    textAlign: 'right',
+  },
+  orbImagePreviewRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    marginHorizontal: 18,
+    marginBottom: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 14,
+    backgroundColor: '#F3F3F5',
+    gap: 8,
+  },
+  orbImageThumb: {
+    width: 30,
+    height: 30,
+    borderRadius: 7,
+  },
+  orbImageName: {
+    maxWidth: 180,
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#101010',
+  },
+  orbImageRemove: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: 'rgba(0,0,0,0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  orbImageRemoveText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#101010',
+  },
+  terminalAccessoryBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    gap: 8,
+  },
+  terminalAccessoryPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F3F3F5',
+    borderRadius: 999,
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+    gap: 2,
+  },
+  terminalAccessoryKey: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  terminalAccessoryText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#18181B',
   },
 });
