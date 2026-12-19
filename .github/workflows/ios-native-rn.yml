@@ -1,0 +1,69 @@
+name: Build native-rn iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - migration/react-native-cli
+    paths:
+      - 'native-rn/**'
+      - '.github/workflows/ios-native-rn.yml'
+
+jobs:
+  build-ios-ipa:
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: native-rn
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: native-rn/package-lock.json
+
+      - name: Install JS dependencies
+        run: npm ci
+
+      - name: Setup Ruby / Bundler
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+          working-directory: native-rn
+
+      - name: Install CocoaPods dependencies
+        working-directory: native-rn/ios
+        run: bundle exec pod install --repo-update
+
+      - name: Build unsigned Release app
+        working-directory: native-rn/ios
+        run: |
+          xcodebuild \
+            -workspace EvolingoNative.xcworkspace \
+            -scheme EvolingoNative \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package IPA
+        working-directory: native-rn/ios
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/EvolingoNative.app Payload/
+          zip -r EvolingoNative.ipa Payload
+
+      - name: Upload EvolingoNative.ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: EvolingoNative-unsigned-ipa
+          path: native-rn/ios/EvolingoNative.ipa
+          retention-days: 14
