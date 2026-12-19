@@ -215,7 +215,7 @@ const styles = StyleSheet.create({
     borderCurve: 'continuous',
   },
   fallbackSurface: {
-    backgroundColor: 'rgba(255, 255, 255, 0.72)',
+    backgroundColor: 'transparent',
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(28, 28, 31, 0.10)',
     overflow: 'hidden',
