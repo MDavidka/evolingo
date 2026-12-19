@@ -1,7 +1,9 @@
 import UIKit
 
 /// Native iOS Liquid Glass view.
-/// Uses UIKit's `UIGlassEffect` on iOS 26+ and falls back to `UIBlurEffect` on earlier iOS versions.
+/// Dynamically instantiates UIKit's `UIGlassEffect` at runtime on iOS 26+ (even when
+/// compiled with Xcode 16), and falls back to `UIBlurEffect(.systemUltraThinMaterialLight)`
+/// on earlier iOS versions.
 @objc(LiquidGlassView)
 final class LiquidGlassView: UIView {
   private let effectView = UIVisualEffectView()
@@ -30,8 +32,12 @@ final class LiquidGlassView: UIView {
   }
 
   private func commonInit() {
+    backgroundColor = .clear
     clipsToBounds = true
+    layer.cornerCurve = .continuous
     effectView.clipsToBounds = true
+    effectView.layer.cornerCurve = .continuous
+    effectView.isUserInteractionEnabled = false
     effectView.translatesAutoresizingMaskIntoConstraints = false
     insertSubview(effectView, at: 0)
     NSLayoutConstraint.activate([
@@ -43,14 +49,35 @@ final class LiquidGlassView: UIView {
     updateEffect()
   }
 
+  override func didAddSubview(_ subview: UIView) {
+    super.didAddSubview(subview)
+    if subview !== effectView {
+      sendSubviewToBack(effectView)
+    }
+  }
+
+  private func makeRuntimeGlassEffect() -> UIVisualEffect? {
+    guard let glassClass = NSClassFromString("UIGlassEffect") as? NSObject.Type else {
+      return nil
+    }
+    let selector = NSSelectorFromString("effectWithStyle:")
+    if glassClass.responds(to: selector) {
+      let styleValue: Int = (glassStyle == "clear") ? 1 : 0
+      typealias EffectMethod = @convention(c) (AnyClass, Selector, Int) -> Unmanaged<UIVisualEffect>?
+      let imp = glassClass.method(for: selector)
+      let fn = unsafeBitCast(imp, to: EffectMethod.self)
+      if let effect = fn(glassClass, selector, styleValue)?.takeUnretainedValue() {
+        return effect
+      }
+    }
+    return glassClass.init() as? UIVisualEffect
+  }
+
   private func updateEffect() {
-    #if compiler(>=6.2)
-    if #available(iOS 26.0, *) {
-      let style: UIGlassEffect.Style = (glassStyle == "clear") ? .clear : .regular
-      effectView.effect = UIGlassEffect(style: style)
+    if let glass = makeRuntimeGlassEffect() {
+      effectView.effect = glass
       return
     }
-    #endif
-    effectView.effect = UIBlurEffect(style: .systemMaterial)
+    effectView.effect = UIBlurEffect(style: .systemUltraThinMaterialLight)
   }
 }

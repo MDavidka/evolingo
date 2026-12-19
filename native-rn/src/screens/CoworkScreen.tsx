@@ -132,6 +132,7 @@ const CODER_SHORT_SUBTITLES: Record<ProviderId, string> = {
   'claude-code': 'Anthropic',
   codex: 'OpenAI',
   cursor: 'Cursor AI',
+  commandcode: 'CommandCode',
 };
 
 const HAPTICS_PROFILE_OPTIONS: Array<{ value: HapticsProfile; label: string }> = [
@@ -3002,6 +3003,10 @@ const CODER_PERMISSION_OPTIONS: Partial<
   antigravity: [
     { value: 'ask', label: 'Ask' },
     { value: 'always-proceed', label: 'Always proceed' },
+  ],
+  commandcode: [
+    { value: 'ask', label: 'Ask' },
+    { value: 'auto', label: 'Auto' },
   ],
 };
 

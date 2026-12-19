@@ -243,18 +243,16 @@ const styles = StyleSheet.create({
   },
   enterFull: {
     flex: 1,
-    width: '100%',
+    alignSelf: 'stretch',
     maxWidth: 520,
-    alignSelf: 'center',
   },
   enterSnug: {
-    width: '100%',
+    alignSelf: 'stretch',
     maxWidth: 520,
     maxHeight: '92%',
-    alignSelf: 'center',
   },
   cardBase: {
-    width: '100%',
+    alignSelf: 'stretch',
     backgroundColor: '#FFFFFF',
     borderRadius: 38,
     borderCurve: 'continuous',
