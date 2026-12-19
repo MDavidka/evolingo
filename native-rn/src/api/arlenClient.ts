@@ -174,7 +174,7 @@ export interface HealthResponse {
  * Permanent workspace HTTPS origin for port 3001. Expo tunnel URLs rotate on
  * every Metro restart, whereas this address remains stable across restarts.
  */
-const STABLE_API_URL = 'https://3001-agqxd3e74c7cuqxdchaoifqdnq.instabox.tech';
+const STABLE_API_URL = 'https://arlen.sycord.com';
 
 let lastWorkingOrigin: string | null = null;
 
