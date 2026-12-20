@@ -1453,7 +1453,7 @@ export const MiniAppsScreen: React.FC<MiniAppsScreenProps> = ({
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: EvoTheme.colors.canvas },
+  container: { flex: 1, backgroundColor: 'transparent' },
   pressed: { opacity: 0.68 },
   header: {
     flexDirection: 'row',

@@ -505,7 +505,7 @@ export const ImagesScreen: React.FC<ImagesScreenProps> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: EvoTheme.colors.canvas,
+    backgroundColor: 'transparent',
   },
   pressed: { opacity: 0.65 },
   cardPressed: { opacity: 0.9 },

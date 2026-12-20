@@ -44,6 +44,7 @@ import {
   ArlenFolderIcon,
 } from './src/components/ArlenIcons';
 import { SvgXml } from 'react-native-svg';
+import LinearGradient from 'react-native-linear-gradient';
 import { CONNECTOR_SVGS } from './src/components/connectorLogos';
 import { ConnectPopup } from './src/components/ConnectPopup';
 import {
@@ -1301,6 +1302,13 @@ function AppShell() {
             sidebarOpen && styles.openCorners,
           ]}
         >
+          {/* Ambient backdrop so the Liquid Glass chrome has content to refract. */}
+          <LinearGradient
+            colors={['#FFFFFF', '#EDF2F9', '#DFE9F4', '#D3E1F1']}
+            locations={[0, 0.45, 0.75, 1]}
+            style={styles.ambientBackdrop}
+            pointerEvents="none"
+          />
           <View
             style={styles.topLayerClip}
             onLayout={(event) => {
@@ -1781,13 +1789,21 @@ const styles = StyleSheet.create({
   },
   topLayer: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: 'transparent',
     shadowColor: '#000000',
     shadowOffset: { width: -6, height: 0 },
     shadowOpacity: 0.16,
     shadowRadius: 20,
     elevation: 10,
     overflow: 'hidden',
+  },
+  ambientBackdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: '#EDF2F9',
   },
   openCorners: {
     borderLeftWidth: StyleSheet.hairlineWidth,

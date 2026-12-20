@@ -4932,7 +4932,7 @@ function buildOrbAgentEvents({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#FFFFFF' },
+  container: { flex: 1, backgroundColor: 'transparent' },
   flexOne: { flex: 1 },
   sheetCard: {
     borderRadius: 38,

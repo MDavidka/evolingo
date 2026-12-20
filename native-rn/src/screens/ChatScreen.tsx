@@ -1457,7 +1457,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: EvoTheme.colors.canvas,
+    backgroundColor: 'transparent',
   },
   keyboardArea: {
     flex: 1,
