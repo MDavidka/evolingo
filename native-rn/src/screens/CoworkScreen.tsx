@@ -17,6 +17,9 @@ import {
 import { launchImageLibraryAsync } from '../native/imagePicker';
 import { OrbConnectionsSheet } from '../components/OrbConnectionsSheet';
 import { OrbFullTerminalModal } from '../components/OrbFullTerminalModal';
+import { ArlenSessionNavbar } from '../components/ArlenSessionNavbar';
+import { ArlenRichComposer } from '../components/ArlenRichComposer';
+import { ArlenGlassMenu, type ArlenGlassMenuItem } from '../components/ArlenGlassMenu';
 import Animated, {
   FadeIn,
   FadeInDown,
@@ -28,6 +31,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
 import {
   activateServer,
+  attachToOrbRun,
   clearOrbSessions,
   deleteOrbSession,
   deleteServer,
@@ -755,8 +759,50 @@ export const CoworkScreen: React.FC<CoworkScreenProps> = ({
       setSelectedSessionId(sessionId);
       setInSessionView(true);
       setShowScrollToBottom(false);
+      // Fetch latest server state and auto-resume any active run for this session.
+      void fetchOrbState()
+        .then((fresh) => {
+          setOrbState(fresh);
+          const reopened = fresh.sessions.find((s) => s.id === sessionId);
+          if (reopened?.activeRunId && !activeRunStopRef.current) {
+            setSendingMessage(true);
+            setSendingSessionId(sessionId);
+            const handle = attachToOrbRun(reopened.activeRunId, {
+              onUpdate: (runSnap) => {
+                setLiveRun(runSnap);
+                scheduleScrollToEnd(false);
+              },
+              onDone: (_runSnap, finalSession, finalState) => {
+                activeRunStopRef.current = null;
+                if (finalState) {
+                  setOrbState(finalState);
+                } else if (finalSession) {
+                  setOrbState((prev) => {
+                    const without = prev.sessions.filter((s) => s.id !== finalSession.id);
+                    return { ...prev, sessions: [finalSession, ...without] };
+                  });
+                }
+                setLiveRun(null);
+                setPendingPrompt(null);
+                setSendingMessage(false);
+                setSendingSessionId(null);
+                scheduleScrollToEnd(true);
+              },
+              onError: () => {
+                activeRunStopRef.current = null;
+                setLiveRun(null);
+                setSendingMessage(false);
+                setSendingSessionId(null);
+              },
+            });
+            activeRunStopRef.current = async () => {
+              handle.close();
+            };
+          }
+        })
+        .catch(() => {});
     },
-    [fireHaptic]
+    [fireHaptic, scheduleScrollToEnd]
   );
 
   const exitSessionView = useCallback(() => {
@@ -1014,97 +1060,29 @@ export const CoworkScreen: React.FC<CoworkScreenProps> = ({
       {/* Screen 1 / Screen 3 Floating Liquid Glass Top Chrome */}
       {inSessionView ? (
         <View style={[styles.orbHeaderWrap, { paddingTop: headerTopPad }]}>
-          <GlassGroup spacing={8} style={styles.orbHeader}>
-            <GlassSurface
-              glassStyle="regular"
-              isInteractive
-              style={[styles.orbIconBtn, !LIQUID_GLASS_AVAILABLE && styles.glassShadow]}
-            >
-              <Pressable
-                onPress={exitSessionView}
-                hitSlop={8}
-                pressRetentionOffset={{ top: 18, bottom: 18, left: 18, right: 18 }}
-                style={({ pressed }) => [styles.orbIconBtnInner, pressed && styles.pressed]}
-                accessibilityRole="button"
-                accessibilityLabel="Back to Orb sessions"
-              >
-                <ArlenBackIcon size={20} color={EvoTheme.colors.ink} strokeWidth={ARLEN_ICON_STROKE} />
-              </Pressable>
-            </GlassSurface>
-
-            <Pressable
-              onPress={() => {
-                if (activeServer) {
-                  fireHaptic('tap');
-                  setQuickSheetOpen(true);
-                }
-              }}
-              style={({ pressed }) => [
-                styles.sessionHeaderCenter,
-                pressed && activeServer && styles.pressed,
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel="Open coder and limits"
-            >
-              <Text style={styles.sessionHeaderTitle} numberOfLines={1}>
-                {selectedSession ? selectedSession.title : 'New session'}
-              </Text>
-              <Text style={styles.sessionHeaderSub} numberOfLines={1}>
-                {selectedSession?.coderName ?? activeCoder?.name ?? 'Default'}
-                {activeServer ? ` · ${activeServer.host}` : ''}
-              </Text>
-            </Pressable>
-
-            <View style={styles.headerActionsRow}>
-              <GlassSurface
-                glassStyle="regular"
-                isInteractive
-                style={[styles.orbIconBtn, !LIQUID_GLASS_AVAILABLE && styles.glassShadow]}
-              >
-                <Pressable
-                  onPress={() => {
-                    if (!activeServer) {
-                      note('Add a device first.', 'warning');
-                      setAddServerOpen(true);
-                      return;
-                    }
-                    fireHaptic('tap');
-                    openTerminalFromHome();
-                  }}
-                  hitSlop={8}
-                  pressRetentionOffset={{ top: 18, bottom: 18, left: 18, right: 18 }}
-                  style={({ pressed }) => [styles.orbIconBtnInner, pressed && styles.pressed]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Open terminal"
-                >
-                  {sendingMessage ? (
-                    <ActivityIndicator size="small" color={EvoTheme.colors.ink} />
-                  ) : (
-                    <ArlenWorkingIcon size={19} color={EvoTheme.colors.ink} strokeWidth={ARLEN_ICON_STROKE} />
-                  )}
-                </Pressable>
-              </GlassSurface>
-              <GlassSurface
-                glassStyle="regular"
-                isInteractive
-                style={[styles.orbIconBtn, !LIQUID_GLASS_AVAILABLE && styles.glassShadow]}
-              >
-                <Pressable
-                  onPress={() => {
-                    fireHaptic('tap');
-                    setSessionMenuOpen(true);
-                  }}
-                  hitSlop={8}
-                  pressRetentionOffset={{ top: 18, bottom: 18, left: 18, right: 18 }}
-                  style={({ pressed }) => [styles.orbIconBtnInner, pressed && styles.pressed]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Session actions"
-                >
-                  <ArlenMoreIcon size={19} color={EvoTheme.colors.ink} />
-                </Pressable>
-              </GlassSurface>
-            </View>
-          </GlassGroup>
+          <ArlenSessionNavbar
+            title={selectedSession ? selectedSession.title : 'New session'}
+            subtitle={`${selectedSession?.coderName ?? activeCoder?.name ?? 'agent'}${activeServer ? ` · ${activeServer.host}` : ''}`}
+            isBusy={sendingMessage}
+            onBack={exitSessionView}
+            onSubtitlePress={() => {
+              if (activeServer) {
+                fireHaptic('tap');
+                setQuickSheetOpen(true);
+              }
+            }}
+            onNewChat={() => {
+              fireHaptic('tap');
+              setSelectedSessionId(null);
+              setComposerText('');
+              setOrbImage(null);
+              setInSessionView(true);
+            }}
+            onMore={() => {
+              fireHaptic('tap');
+              setSessionMenuOpen(true);
+            }}
+          />
         </View>
       ) : (
         <View style={[styles.orbHeaderWrap, { paddingTop: headerTopPad }]}>
@@ -1705,88 +1683,34 @@ export const CoworkScreen: React.FC<CoworkScreenProps> = ({
               ))}
           </View>
         )}
-        {orbImage && (
-          <View style={styles.orbImagePreviewRow}>
-            <Image source={{ uri: orbImage.uri }} style={styles.orbImageThumb} />
-            <Text style={styles.orbImageName} numberOfLines={1}>
-              {orbImage.name}
-            </Text>
-            <Pressable
-              onPress={() => setOrbImage(null)}
-              hitSlop={8}
-              style={styles.orbImageRemove}
-            >
-              <Text style={styles.orbImageRemoveText}>✕</Text>
-            </Pressable>
-          </View>
-        )}
-        <View style={styles.orbControlStrip}>
-          <Pressable
-            onPress={() => {
-              fireHaptic('tap');
-              setOrbPermissionMode((m) => (m === 'ask' ? 'auto' : m === 'auto' ? 'full' : 'ask'));
-            }}
-            style={styles.orbControlChip}
-            accessibilityLabel="Toggle permission mode"
-          >
-            <Text style={styles.orbShieldText}>
-              {orbPermissionMode === 'ask' ? '🛡 Ask' : orbPermissionMode === 'auto' ? '🛡 Auto' : '🛡 Full'}
-            </Text>
-          </Pressable>
-          <Pressable
-            onPress={handlePressModel}
-            style={styles.orbControlChip}
-            accessibilityLabel="Select model"
-          >
-            <Text style={styles.orbModelText} numberOfLines={1}>
-              ⚡ {coderModel || 'Default'}
-            </Text>
-          </Pressable>
-          <Pressable
-            onPress={() => {
-              fireHaptic('tap');
-              setConnectionsOpen(true);
-            }}
-            style={styles.orbControlChip}
-            accessibilityLabel="Manage connections"
-          >
-            <Text style={styles.orbControlLinkText} numberOfLines={1}>
-              🖥 {activeServer ? activeServer.label || activeServer.host : 'Devices'}
-            </Text>
-          </Pressable>
-          <Pressable
-            onPress={() => {
-              fireHaptic('tap');
-              if (!activeServer) {
-                setAddServerOpen(true);
-                return;
-              }
-              setFullTerminalOpen(true);
-            }}
-            style={styles.orbControlChip}
-            accessibilityLabel="Open full terminal"
-          >
-            <Text style={styles.orbControlLinkText}>&gt;_</Text>
-          </Pressable>
-        </View>
-        <LiquidGlassComposer
-          variant="orb"
-          modelLabel={activeCoder ? coderModel ?? 'Default' : undefined}
-          onPressModel={handlePressModel}
+        <ArlenRichComposer
           value={composerText}
           onChangeText={setComposerText}
+          placeholder={
+            inSessionView && activeCoder ? `Reply to ${activeCoder.name}…` : 'Ask anything'
+          }
+          attachmentName={orbImage?.name ?? null}
+          attachmentUri={orbImage?.uri ?? null}
+          onRemoveAttachment={() => setOrbImage(null)}
+          modeLabel={
+            orbPermissionMode === 'ask' ? 'Ask' : orbPermissionMode === 'auto' ? 'Auto' : 'Full'
+          }
+          onPressMode={() => {
+            fireHaptic('tap');
+            setOrbPermissionMode((m) => (m === 'ask' ? 'auto' : m === 'auto' ? 'full' : 'ask'));
+          }}
+          modelName={activeCoder ? coderModel || 'Default' : 'Model'}
+          modelTier={activeCoder ? activeCoder.name : undefined}
+          onPressModel={handlePressModel}
+          isStreaming={sendingMessage}
+          onStopStreaming={handleStopStreaming}
           onSend={() => {
             const imgNote = orbImage ? `\n[Image attached: ${orbImage.name} (${orbImage.uri})]` : '';
             const payloadText = `${composerText.trim()}${imgNote}`.trim();
             setOrbImage(null);
             void sendToActiveCoder(payloadText);
           }}
-          placeholder={
-            inSessionView && activeCoder ? `Reply to ${activeCoder.name}…` : 'Ask anything'
-          }
-          isStreaming={sendingMessage}
-          onStopStreaming={handleStopStreaming}
-          onPressPlus={() => {
+          onPressAttach={() => {
             fireHaptic('tap');
             if (!activeServer) {
               setAddServerOpen(true);
@@ -1797,7 +1721,7 @@ export const CoworkScreen: React.FC<CoworkScreenProps> = ({
                 text: 'Attach image',
                 onPress: async () => {
                   const res = await launchImageLibraryAsync();
-                  const asset = !res.canceled && res.assets?.[0];
+                  const asset = !res.canceled ? res.assets?.[0] : undefined;
                   if (asset?.uri) {
                     setOrbImage({ uri: asset.uri, name: asset.fileName || 'image.jpg' });
                   }
@@ -1836,51 +1760,72 @@ export const CoworkScreen: React.FC<CoworkScreenProps> = ({
         hapticsProfile={hapticsProfile}
       />
 
-      <OrbSessionActionsPopover
+      <ArlenGlassMenu
         visible={sessionMenuOpen}
-        hasSession={Boolean(selectedSession)}
-        currentStatus={
-          selectedSession
-            ? resolveSessionStatus(
-                selectedSession,
-                sessionStatusMap,
-                sendingMessage,
-                sendingSessionId
-              )
-            : null
-        }
-        onOpenTerminal={() => {
-          setSessionMenuOpen(false);
-          if (!activeServer) {
-            note('Add a device first.', 'warning');
-            setTimeout(() => setAddServerOpen(true), 240);
-            return;
-          }
-          setTimeout(() => openTerminalFromHome(), 240);
-        }}
-        onOpenCoderLimits={() => {
-          setSessionMenuOpen(false);
-          if (!activeServer) {
-            note('Add a device first.', 'warning');
-            setTimeout(() => setAddServerOpen(true), 240);
-            return;
-          }
-          setTimeout(() => setQuickSheetOpen(true), 240);
-        }}
-        onSelectStatus={(nextStatus) => {
-          if (!selectedSession) return;
-          updateSessionStatus(selectedSession.id, nextStatus);
-          setSessionMenuOpen(false);
-        }}
-        onDelete={() => {
-          if (!selectedSession) return;
-          setSessionMenuOpen(false);
-          handleDeleteSession(selectedSession.id);
-        }}
+        title={selectedSession?.title || 'Orb session'}
         onClose={() => setSessionMenuOpen(false)}
-        insetsTop={insets.top}
-        hapticsEnabled={hapticsEnabled}
-        hapticsProfile={hapticsProfile}
+        items={
+          [
+            {
+              id: 'terminal',
+              label: 'Open terminal',
+              icon: <ArlenTerminalIcon size={20} color="#111111" strokeWidth={ARLEN_ICON_STROKE} />,
+              hasChevron: true,
+              onPress: () => {
+                if (!activeServer) {
+                  note('Add a device first.', 'warning');
+                  setTimeout(() => setAddServerOpen(true), 240);
+                  return;
+                }
+                setTimeout(() => setFullTerminalOpen(true), 220);
+              },
+            },
+            {
+              id: 'connections',
+              label: 'Connections',
+              icon: <ArlenServerIcon size={20} color="#111111" strokeWidth={ARLEN_ICON_STROKE} />,
+              hasChevron: true,
+              onPress: () => setTimeout(() => setConnectionsOpen(true), 220),
+            },
+            {
+              id: 'coder',
+              label: 'Coder & limits',
+              icon: <ArlenSlidersIcon size={20} color="#111111" strokeWidth={ARLEN_ICON_STROKE} />,
+              hasChevron: true,
+              onPress: () => {
+                if (!activeServer) {
+                  note('Add a device first.', 'warning');
+                  setTimeout(() => setAddServerOpen(true), 240);
+                  return;
+                }
+                setTimeout(() => setQuickSheetOpen(true), 220);
+              },
+            },
+            ...(selectedSession
+              ? [
+                  {
+                    id: 'ready',
+                    label: 'Mark ready for review',
+                    icon: <ArlenCheckCircleIcon size={20} color="#111111" strokeWidth={ARLEN_ICON_STROKE} />,
+                    onPress: () => updateSessionStatus(selectedSession.id, 'ready_for_review'),
+                  },
+                  {
+                    id: 'archive',
+                    label: 'Archive',
+                    icon: <ArlenArchiveIcon size={20} color="#111111" strokeWidth={ARLEN_ICON_STROKE} />,
+                    onPress: () => updateSessionStatus(selectedSession.id, 'archived'),
+                  },
+                  {
+                    id: 'delete',
+                    label: 'Delete',
+                    icon: <ArlenTrashIcon size={20} color="#EF4444" strokeWidth={ARLEN_ICON_STROKE} />,
+                    destructive: true,
+                    onPress: () => handleDeleteSession(selectedSession.id),
+                  },
+                ]
+              : []),
+          ] as ArlenGlassMenuItem[]
+        }
       />
 
       <OrbConnectionsSheet

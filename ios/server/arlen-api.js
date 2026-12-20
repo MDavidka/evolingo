@@ -418,6 +418,10 @@ function spawnServerCommand(serverDoc, command) {
 const CODER_PATH_PREFIX = 'export PATH="$HOME/.local/bin:$HOME/.npm-global/bin:$PATH"; ';
 const CODER_ENV_PREFIX =
   'unset SSH_CLIENT SSH_CONNECTION SSH_TTY; export PATH="$HOME/.local/bin:$HOME/.npm-global/bin:$PATH" http_proxy="" https_proxy="" HTTP_PROXY="" HTTPS_PROXY=""; ';
+const COMMANDCODE_PATH_PREFIX =
+  'export PATH="/usr/local/bin:$HOME/.local/bin:$HOME/.npm-global/bin:$PATH"; ';
+const COMMANDCODE_BIN =
+  'CC_BIN="$(command -v command-code || command -v commandcode || command -v cmd || echo command-code)"; ';
 
 function normalizeLimitWindows(rawWindows) {
   const windows = [];
@@ -636,6 +640,59 @@ async function getCoderAccount(serverDoc, coderId) {
       return base;
     }
 
+    if (coderId === 'commandcode') {
+      const stripAnsi = (s) => String(s || '').replace(/\x1b\[[0-9;]*m/g, '');
+      try {
+        const statusRaw = stripAnsi(
+          await runServerCommand(
+            serverDoc,
+            `${COMMANDCODE_PATH_PREFIX}${COMMANDCODE_BIN}"$CC_BIN" status --json 2>&1 || true`,
+            12000
+          )
+        );
+        let status = null;
+        const jsonStart = statusRaw.indexOf('{');
+        if (jsonStart >= 0) {
+          try {
+            status = JSON.parse(statusRaw.slice(jsonStart));
+          } catch {}
+        }
+        if (status && typeof status.authenticated === 'boolean') {
+          base.signedIn = status.authenticated;
+          if (status.user) base.user = status.user;
+        } else {
+          const userMatch = statusRaw.match(/Authenticated as\s+([^\s]+)/i);
+          base.signedIn = Boolean(userMatch) && !/Not authenticated/i.test(statusRaw);
+          if (userMatch) base.user = userMatch[1];
+        }
+        if (!base.signedIn) {
+          base.note = 'Not signed in on this server.';
+          return base;
+        }
+        try {
+          const whoRaw = stripAnsi(
+            await runServerCommand(
+              serverDoc,
+              `${COMMANDCODE_PATH_PREFIX}${COMMANDCODE_BIN}"$CC_BIN" whoami 2>&1 || true`,
+              12000
+            )
+          );
+          const email = whoRaw.match(/Email:[ \t]*([^\s]+@[^\s]+)/i)?.[1] || null;
+          const plan =
+            whoRaw
+              .match(/Plan:[ \t]*([^\r\n]+)/i)?.[1]
+              ?.trim()
+              .replace(/^[^A-Za-z0-9]+/, '') || null;
+          if (email) base.user = email;
+          if (plan) base.plan = plan;
+        } catch {}
+        base.note = 'CommandCode does not report 5-hour or 7-day limits through its CLI.';
+      } catch {
+        base.note = 'CommandCode status could not be read from this server.';
+      }
+      return base;
+    }
+
     if (coderId === 'cursor') {
       try {
         const out = await runServerCommand(
@@ -672,6 +729,9 @@ const CODER_SETTINGS_ALLOWLIST = {
   },
   antigravity: {
     modes: ['ask', 'always-proceed'],
+  },
+  commandcode: {
+    modes: ['ask', 'auto'],
   },
   cursor: null,
 };
@@ -765,6 +825,22 @@ async function getCoderSettings(serverDoc, coderId) {
       result.toolPermission = j.toolPermission || null;
       result.artifactReviewPolicy = j.artifactReviewPolicy || null;
       result.permissionMode = result.toolPermission;
+    } else if (coderId === 'commandcode') {
+      result.file = '~/.commandcode/settings.json';
+      const out = await runServerCommand(
+        serverDoc,
+        `${CODER_PATH_PREFIX}node -e "const fs=require('fs');const p=process.env.HOME+'/.commandcode/settings.json';if(!fs.existsSync(p)){console.log(JSON.stringify({exists:false}))}else{const j=JSON.parse(fs.readFileSync(p,'utf8'));console.log(JSON.stringify({exists:true,model:typeof j.model==='string'?j.model:null,permissionMode:(j.permissions&&j.permissions.defaultMode)||null}))}"`,
+        12000
+      );
+      const j = JSON.parse(out.slice(out.indexOf('{')));
+      result.exists = Boolean(j.exists);
+      result.model = j.model || null;
+      const cliMode = j.permissionMode || null;
+      result.permissionMode = !cliMode
+        ? null
+        : /auto-accept|dont-ask|bypass|yolo/i.test(cliMode)
+          ? 'auto'
+          : 'ask';
     } else if (coderId === 'cursor') {
       result.file = '~/.cursor/cli-config.json';
       const out = await runServerCommand(
@@ -806,6 +882,24 @@ async function saveCoderSettings(serverDoc, coderId, values) {
     await runServerCommand(
       serverDoc,
       `${CODER_PATH_PREFIX}node -e "const fs=require('fs'),path=require('path');const V=JSON.parse(Buffer.from('${embedded}','base64').toString('utf8'));const p=path.join(process.env.HOME,'.gemini','antigravity-cli','settings.json');fs.mkdirSync(path.dirname(p),{recursive:true});let j={};try{j=JSON.parse(fs.readFileSync(p,'utf8'))}catch{}try{fs.copyFileSync(p,p+'.bak-arlen')}catch{}if(V.model)j.model=V.model;if(V.toolPermission)j.toolPermission=V.toolPermission;if(V.artifactReviewPolicy)j.artifactReviewPolicy=V.artifactReviewPolicy;fs.writeFileSync(p,JSON.stringify(j,null,2)+'\\n');console.log('saved')"`,
+      15000
+    );
+    return;
+  }
+  if (coderId === 'commandcode') {
+    const cliMode =
+      values.permissionMode === 'auto'
+        ? 'auto-accept'
+        : values.permissionMode === 'ask'
+          ? 'default'
+          : null;
+    const ccEmbedded = Buffer.from(
+      JSON.stringify({ ...values, cliMode }),
+      'utf8'
+    ).toString('base64');
+    await runServerCommand(
+      serverDoc,
+      `${CODER_PATH_PREFIX}node -e "const fs=require('fs'),path=require('path');const V=JSON.parse(Buffer.from('${ccEmbedded}','base64').toString('utf8'));const p=path.join(process.env.HOME,'.commandcode','settings.json');fs.mkdirSync(path.dirname(p),{recursive:true});let j={};try{j=JSON.parse(fs.readFileSync(p,'utf8'))}catch{}try{fs.copyFileSync(p,p+'.bak-arlen')}catch{}if(V.model)j.model=V.model;else delete j.model;if(V.cliMode){j.permissions={...(j.permissions||{}),defaultMode:V.cliMode}}fs.writeFileSync(p,JSON.stringify(j,null,2)+'\\n');console.log('saved')"`,
       15000
     );
     return;
@@ -1083,7 +1177,17 @@ async function getOrbState(db) {
       .sort({ updatedAt: -1 })
       .limit(50)
       .toArray();
-    sessions = sessionDocs.map(sanitizeSession);
+    sessions = sessionDocs.map((doc) => {
+      const sanitized = sanitizeSession(doc);
+      let activeRunId = null;
+      for (const run of activeCoderRuns.values()) {
+        if (run && run.status === 'running' && run.sessionId === sanitized.id) {
+          activeRunId = run.runId;
+          break;
+        }
+      }
+      return activeRunId ? { ...sanitized, activeRunId } : sanitized;
+    });
   }
 
   return { servers, activeServer, coders, activeCoder, sessions };
@@ -1752,6 +1856,235 @@ async function startCoderRun({ db, serverDoc, coderDoc, existingSession, text })
     if (!ev || typeof ev !== 'object') return;
     run.sawStructuredJson = true;
 
+    // CommandCode CLI (`command-code -p ... --output-format json`)
+    if (ev.type === 'event' && ev.event && typeof ev.event === 'object') {
+      const ce = ev.event;
+      const blocksText = (value) =>
+        Array.isArray(value)
+          ? value.map((c) => (typeof c === 'string' ? c : c?.text || '')).join('')
+          : typeof value === 'string'
+            ? value
+            : '';
+      const activeThinking = () =>
+        [...run.steps].reverse().find((s) => s.kind === 'thinking' && s.state === 'ACTIVE');
+
+      if (ce.type === 'run_start') {
+        if (ce.sessionId) run.init.conversationId = ce.sessionId;
+        emitMeta();
+        return;
+      }
+      if (ce.type === 'model_request_start') {
+        if (ce.model && !run.init.model) {
+          run.init.model = ce.model;
+          emitMeta();
+        }
+        return;
+      }
+      if (ce.type === 'turn_start') {
+        finishActiveThinking();
+        if (
+          typeof ce.turnNumber === 'number' &&
+          ce.turnNumber > 1 &&
+          run.content.trim() &&
+          !run.content.endsWith('\n\n')
+        ) {
+          queueTextDelta('\n\n');
+        }
+        return;
+      }
+      if (ce.type === 'thinking_start') {
+        if (!activeThinking()) {
+          const { step } = upsertStep(
+            run.steps.length,
+            {
+              kind: 'thinking',
+              state: 'ACTIVE',
+              label: 'Thinking...',
+              _startedAt: Date.now(),
+            },
+            `cc-thinking-${run.steps.length}`
+          );
+          emitStep(step);
+        }
+        return;
+      }
+      if (ce.type === 'thinking_delta') {
+        if (typeof ce.delta !== 'string' || !ce.delta) return;
+        let step = activeThinking();
+        if (!step) {
+          step = upsertStep(
+            run.steps.length,
+            {
+              kind: 'thinking',
+              state: 'ACTIVE',
+              label: 'Thinking...',
+              _startedAt: Date.now(),
+            },
+            `cc-thinking-${run.steps.length}`
+          ).step;
+          emitStep(step);
+        }
+        queueThinkingDelta(step, ce.delta);
+        return;
+      }
+      if (ce.type === 'thinking_end') {
+        const step = activeThinking();
+        const text = typeof ce.text === 'string' ? ce.text : '';
+        if (!step) {
+          const created = upsertStep(
+            run.steps.length,
+            {
+              kind: 'thinking',
+              state: 'DONE',
+              label: 'Thinking...',
+              content: text || null,
+            },
+            `cc-thinking-${run.steps.length}`
+          );
+          emitStep(created.step);
+          return;
+        }
+        const { step: done } = upsertStep(
+          step.stepIndex,
+          {
+            state: 'DONE',
+            content: text || step.content || null,
+            durationSeconds: step._startedAt
+              ? Math.max(0.1, Number(((Date.now() - step._startedAt) / 1000).toFixed(1)))
+              : step.durationSeconds ?? null,
+          },
+          step.toolUseId
+        );
+        emitStep(done);
+        return;
+      }
+      if (ce.type === 'text_delta') {
+        if (typeof ce.delta === 'string' && ce.delta) {
+          finishActiveThinking();
+          queueTextDelta(ce.delta);
+        }
+        return;
+      }
+      if (ce.type === 'tool_queued') {
+        finishActiveThinking();
+        const key = ce.toolCallId || `cc-tool-${run.steps.length}`;
+        const tName = ce.toolName || 'tool';
+        const prev = findStep(run.steps.length, key);
+        const { step } = upsertStep(
+          prev?.stepIndex ?? run.steps.length,
+          {
+            ...enrichToolPatch(tName, ce.input ?? null, prev?.output ?? null, 'ACTIVE'),
+            state: 'ACTIVE',
+            parameters: ce.input ?? null,
+            _startedAt: prev?._startedAt ?? Date.now(),
+          },
+          key
+        );
+        emitStep(step);
+        return;
+      }
+      if (ce.type === 'tool_running') {
+        const key = ce.toolCallId;
+        const prev = key ? findStep(run.steps.length, key) : null;
+        if (!prev) return;
+        const { step, stateChanged } = upsertStep(prev.stepIndex, { state: 'ACTIVE' }, key);
+        if (stateChanged) emitStep(step);
+        return;
+      }
+      if (ce.type === 'tool_update') {
+        const key = ce.toolCallId;
+        const prev = key ? findStep(run.steps.length, key) : null;
+        if (!prev) return;
+        const outText = blocksText(ce.partial);
+        if (outText) {
+          const { step } = upsertStep(prev.stepIndex, { output: outText.slice(0, 6000) }, key);
+          emitStep(step);
+        }
+        return;
+      }
+      if (ce.type === 'tool_completed') {
+        const key = ce.toolCallId || `cc-tool-${run.steps.length}`;
+        const prev = findStep(run.steps.length, key);
+        const tName = ce.toolName || prev?.toolName || 'tool';
+        const outText = blocksText(ce.result);
+        const dur = prev?._startedAt
+          ? Math.max(0.1, Number(((Date.now() - prev._startedAt) / 1000).toFixed(1)))
+          : prev?.durationSeconds ?? null;
+        const { step } = upsertStep(
+          prev?.stepIndex ?? run.steps.length,
+          {
+            ...enrichToolPatch(tName, prev?.parameters ?? null, outText, 'DONE'),
+            state: 'DONE',
+            output: outText.slice(0, 6000),
+            error: null,
+            durationSeconds: dur,
+          },
+          key
+        );
+        emitStep(step);
+        return;
+      }
+      if (
+        ce.type === 'tool_errored' ||
+        ce.type === 'tool_denied' ||
+        ce.type === 'tool_hook_blocked'
+      ) {
+        const key = ce.toolCallId || `cc-tool-${run.steps.length}`;
+        const prev = findStep(run.steps.length, key);
+        const tName = ce.toolName || prev?.toolName || 'tool';
+        const errText =
+          (typeof ce.error === 'string' && ce.error) ||
+          (typeof ce.hookOutput === 'string' && ce.hookOutput) ||
+          (typeof ce.message === 'string' && ce.message) ||
+          (typeof ce.reason === 'string' && ce.reason) ||
+          (ce.type === 'tool_denied' ? 'Tool permission denied.' : 'Tool failed.');
+        const dur = prev?._startedAt
+          ? Math.max(0.1, Number(((Date.now() - prev._startedAt) / 1000).toFixed(1)))
+          : prev?.durationSeconds ?? null;
+        const { step } = upsertStep(
+          prev?.stepIndex ?? run.steps.length,
+          {
+            ...enrichToolPatch(tName, prev?.parameters ?? null, null, 'ERROR'),
+            state: 'ERROR',
+            error: String(errText).slice(0, 2000),
+            durationSeconds: dur,
+          },
+          key
+        );
+        emitStep(step);
+        return;
+      }
+      if (ce.type === 'model_request_end' || ce.type === 'turn_end') {
+        if (ce.usage) {
+          run.usage = normalizeUsage(ce.usage);
+          emitMeta();
+        }
+        return;
+      }
+      if (ce.type === 'run_end') {
+        const r = ce.result || {};
+        if (r.usage) run.usage = normalizeUsage(r.usage);
+        if (typeof r.turnCount === 'number') run.numTurns = r.turnCount;
+        if (r.nextState?.sessionId) run.init.conversationId = r.nextState.sessionId;
+        if (typeof r.finalText === 'string' && r.finalText.trim() && !run.content.trim()) {
+          queueTextDelta(r.finalText.trimEnd());
+        }
+        emitMeta();
+        return;
+      }
+      if (ce.type === 'run_error') {
+        const err = ce.error;
+        run.error =
+          (typeof err === 'string' && err) ||
+          err?.message ||
+          err?.value?.message ||
+          `${coderDoc.name} failed.`;
+        emitMeta();
+        return;
+      }
+      return;
+    }
+
     // 1. Antigravity CLI (`agy -p ... --output-format stream-json`)
     if (ev.event === 'init') {
       const initPayload = ev.init || {};
@@ -2251,16 +2584,29 @@ async function startCoderRun({ db, serverDoc, coderDoc, existingSession, text })
 
     if (ev.type === 'result') {
       finishActiveThinking();
-      if (ev.session_id) run.init.conversationId = ev.session_id;
+      const resultSessionId = ev.session_id || ev.sessionId;
+      if (resultSessionId) run.init.conversationId = resultSessionId;
       run.durationSeconds = computeTurnDurationSeconds(
         run.startedAt,
-        typeof ev.duration_ms === 'number' ? ev.duration_ms / 1000 : null
+        typeof ev.duration_ms === 'number'
+          ? ev.duration_ms / 1000
+          : typeof ev.durationMs === 'number'
+            ? ev.durationMs / 1000
+            : null
       );
       if (typeof ev.num_turns === 'number') run.numTurns = ev.num_turns;
+      else if (typeof ev.turnCount === 'number') run.numTurns = ev.turnCount;
       if (ev.usage) run.usage = normalizeUsage(ev.usage);
-      if (ev.is_error) run.error = ev.result || `${coderDoc.name} failed.`;
-      else if (typeof ev.result === 'string' && ev.result.trim() && !run.content.trim()) {
-        queueTextDelta(ev.result.trimEnd());
+      const resultText =
+        typeof ev.result === 'string'
+          ? ev.result
+          : typeof ev.finalText === 'string'
+            ? ev.finalText
+            : '';
+      const isError = Boolean(ev.is_error) || ev.subtype === 'error' || Boolean(ev.error);
+      if (isError) run.error = resultText || ev.error?.message || `${coderDoc.name} failed.`;
+      else if (resultText.trim() && !run.content.trim()) {
+        queueTextDelta(resultText.trimEnd());
       }
       emitMeta();
       return;
@@ -2459,6 +2805,15 @@ async function startCoderRun({ db, serverDoc, coderDoc, existingSession, text })
     cmd = `${CODER_ENV_PREFIX}ARLEN_PROMPT="$(printf '%s' '${promptB64}' | base64 -d)"; claude -p "$ARLEN_PROMPT" --output-format stream-json --verbose --include-partial-messages${resumeFlag}`;
   } else if (coderDoc.coderId === 'codex') {
     cmd = `${CODER_ENV_PREFIX}ARLEN_PROMPT="$(printf '%s' '${promptB64}' | base64 -d)"; codex exec --json --skip-git-repo-check "$ARLEN_PROMPT"`;
+  } else if (coderDoc.coderId === 'commandcode') {
+    let permissionMode = null;
+    try {
+      const settings = await getCoderSettings(serverDoc, 'commandcode');
+      permissionMode = settings.permissionMode;
+    } catch {}
+    const resumeFlag = safeConvId ? ` --resume '${safeConvId}'` : '';
+    const yoloFlag = permissionMode === 'ask' ? '' : ' --yolo';
+    cmd = `${CODER_ENV_PREFIX}export PATH="/usr/local/bin:$PATH"; ARLEN_PROMPT="$(printf '%s' '${promptB64}' | base64 -d)"; CC_BIN="$(command -v command-code || command -v commandcode || command -v cmd || echo command-code)"; "$CC_BIN" -p "$ARLEN_PROMPT" --output-format json --skip-onboarding${yoloFlag}${resumeFlag}`;
   } else {
     cmd = `${CODER_ENV_PREFIX}ARLEN_PROMPT="$(printf '%s' '${promptB64}' | base64 -d)"; cursor-agent -p "$ARLEN_PROMPT" --output-format stream-json`;
   }

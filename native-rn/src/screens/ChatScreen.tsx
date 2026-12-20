@@ -38,6 +38,9 @@ import {
   ArlenPhoneIcon,
   ArlenPlusIcon,
   ArlenSettingsIcon,
+  ArlenComposeIcon,
+  ArlenFilesIcon,
+  ArlenTrashIcon,
 } from '../components/ArlenIcons';
 import * as DocumentPicker from '../native/documentPicker';
 import * as ImagePicker from '../native/imagePicker';
@@ -73,6 +76,7 @@ import {
   ChatMode,
 } from '../components/LiquidGlassComposer';
 import { GlassSurface } from '../components/glass';
+import { ArlenGlassMenu, type ArlenGlassMenuItem } from '../components/ArlenGlassMenu';
 import {
   startDictation,
   type DictationController,
@@ -500,6 +504,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
   const [isRecording, setIsRecording] = useState(false);
   const [dictationHint, setDictationHint] = useState<string | null>(null);
   const [voiceMode, setVoiceMode] = useState(false);
+  const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
   const [speakerOn, setSpeakerOn] = useState(true);
   const [voiceHint, setVoiceHint] = useState<string | null>(null);
   const recRef = useRef<DictationController | null>(null);
@@ -605,33 +610,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
   };
 
   const handleHeaderMenu = () => {
-    showActions(session.title || 'Conversation', 'Choose an action:', [
-      { text: 'New Conversation', onPress: onNewChat },
-      {
-        text: 'Share Conversation',
-        onPress: () => {
-          const transcript = session.messages
-            .map((m) => `${m.role === 'user' ? 'Me' : 'Arlen'}: ${m.content}`)
-            .join('\n\n');
-          Share.share({ message: transcript || session.title });
-        },
-      },
-      {
-        text: 'Export as Markdown',
-        onPress: () => {
-          const md = `# ${session.title || 'Conversation'}\n\n${session.messages
-            .map((m) => `${m.role === 'user' ? '## Me' : '## Arlen'}\n\n${m.content}`)
-            .join('\n\n')}`;
-          Share.share({ message: md }).catch(() => {});
-        },
-      },
-      {
-        text: 'Clear Messages',
-        style: 'destructive',
-        onPress: onClearChat,
-      },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
+    setHeaderMenuOpen(true);
   };
 
   // Load the newest photos for the attach pop-up's photo grid.
@@ -1443,6 +1422,50 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
             onToggleListening={handleDictationToggle}
             onSend={handleSendRecording}
             onClose={exitVoiceMode}
+          />
+          <ArlenGlassMenu
+            visible={headerMenuOpen}
+            title={session.title || 'Conversation'}
+            onClose={() => setHeaderMenuOpen(false)}
+            items={
+              [
+                {
+                  id: 'new',
+                  label: 'New conversation',
+                  icon: <ArlenComposeIcon size={20} color="#111111" strokeWidth={ARLEN_ICON_STROKE} />,
+                  onPress: onNewChat,
+                },
+                {
+                  id: 'share',
+                  label: 'Share',
+                  icon: <ArlenShareIcon size={20} color="#111111" strokeWidth={ARLEN_ICON_STROKE} />,
+                  onPress: () => {
+                    const transcript = session.messages
+                      .map((m) => `${m.role === 'user' ? 'Me' : 'Arlen'}: ${m.content}`)
+                      .join('\n\n');
+                    Share.share({ message: transcript || session.title });
+                  },
+                },
+                {
+                  id: 'markdown',
+                  label: 'Export as Markdown',
+                  icon: <ArlenFilesIcon size={20} color="#111111" strokeWidth={ARLEN_ICON_STROKE} />,
+                  onPress: () => {
+                    const md = `# ${session.title || 'Conversation'}\n\n${session.messages
+                      .map((m) => `${m.role === 'user' ? '## Me' : '## Arlen'}\n\n${m.content}`)
+                      .join('\n\n')}`;
+                    Share.share({ message: md }).catch(() => {});
+                  },
+                },
+                {
+                  id: 'clear',
+                  label: 'Clear messages',
+                  icon: <ArlenTrashIcon size={20} color="#EF4444" strokeWidth={ARLEN_ICON_STROKE} />,
+                  destructive: true,
+                  onPress: onClearChat,
+                },
+              ] as ArlenGlassMenuItem[]
+            }
           />
         </Animated.View>
 

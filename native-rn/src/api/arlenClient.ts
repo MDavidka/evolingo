@@ -137,6 +137,7 @@ export interface OrbSessionRecord {
   coderConversationId?: string | null;
   title: string;
   status: string;
+  activeRunId?: string | null;
   createdAt?: string;
   updatedAt?: string;
   messages: OrbSessionMessage[];
@@ -1141,9 +1142,9 @@ export async function clearOrbSessions(serverId?: string): Promise<OrbBackendSta
 export function attachToOrbRun(
   runId: string,
   callbacks: {
-    onUpdate?: (run: OrbCoderRunSnapshot) => void;
+    onUpdate?: (run: OrbRunSnapshot) => void;
     onDone?: (
-      run: OrbCoderRunSnapshot,
+      run: OrbRunSnapshot,
       session: OrbSessionRecord | null,
       state: OrbBackendState | null
     ) => void;

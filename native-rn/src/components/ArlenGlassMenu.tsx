@@ -7,6 +7,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ArlenChevronRightIcon } from './ArlenIcons';
 import { GlassSurface } from './glass';
 
 export interface ArlenGlassMenuItem {
@@ -77,7 +78,9 @@ export function ArlenGlassMenu({
                 >
                   {item.label}
                 </Text>
-                {item.hasChevron ? <Text style={styles.chevron}>›</Text> : null}
+                {item.hasChevron ? (
+                  <ArlenChevronRightIcon size={16} color="#8E8E93" />
+                ) : null}
               </Pressable>
             ))}
           </GlassSurface>
@@ -98,8 +101,8 @@ const styles = StyleSheet.create({
     width: 272,
     borderRadius: 28,
     paddingVertical: 14,
-    paddingHorizontal: 18,
-    backgroundColor: 'rgba(255, 255, 255, 0.92)',
+    paddingHorizontal: 16,
+    backgroundColor: 'rgba(255, 255, 255, 0.86)',
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.12,
@@ -111,13 +114,13 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     color: '#8E8E93',
     marginBottom: 8,
-    paddingHorizontal: 4,
+    paddingHorizontal: 6,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     minHeight: 44,
-    paddingHorizontal: 4,
+    paddingHorizontal: 6,
     borderRadius: 12,
     gap: 14,
   },
@@ -131,16 +134,11 @@ const styles = StyleSheet.create({
   },
   label: {
     flex: 1,
-    fontSize: 17,
+    fontSize: 16.5,
     fontWeight: '400',
     color: '#111111',
   },
   destructiveLabel: {
     color: '#EF4444',
-  },
-  chevron: {
-    fontSize: 20,
-    color: '#8E8E93',
-    marginTop: -2,
   },
 });
