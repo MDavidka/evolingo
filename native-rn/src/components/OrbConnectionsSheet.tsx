@@ -44,7 +44,12 @@ export function OrbConnectionsSheet({
 
         {/* Header */}
         <View style={styles.header}>
-          <Pressable onPress={onClose} hitSlop={8}>
+          <Pressable
+            onPress={onClose}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Close connections"
+          >
             <GlassSurface isInteractive style={styles.closePill}>
               <Text style={styles.closeText}>Close</Text>
             </GlassSurface>
@@ -163,8 +168,9 @@ const styles = StyleSheet.create({
   },
   closePill: {
     paddingHorizontal: 18,
-    height: 40,
-    borderRadius: 20,
+    minHeight: 44,
+    minWidth: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
   },

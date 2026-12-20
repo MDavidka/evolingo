@@ -1,13 +1,16 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
 
 const PHONE_TO_SERVER_SVG = `<svg width="132" height="64" viewBox="0 0 132 64" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -45,6 +48,7 @@ export function AddServerPopup({
   onClose,
   onSubmit,
 }: AddServerPopupProps) {
+  const insets = useSafeAreaInsets();
   const [step, setStep] = useState<'host' | 'password'>('host');
   const [host, setHost] = useState('');
   const [port, setPort] = useState('22');
@@ -72,9 +76,21 @@ export function AddServerPopup({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={handleClose}>
-      <View style={styles.backdrop}>
-        <View style={styles.card}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={handleClose}
+      accessibilityViewIsModal
+    >
+      <KeyboardAvoidingView
+        style={[
+          styles.backdrop,
+          { paddingBottom: Math.max(insets.bottom + 10, 18), paddingTop: insets.top + 12 },
+        ]}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <View style={styles.card} accessibilityViewIsModal>
           <View style={styles.iconWrap}>
             <SvgXml xml={PHONE_TO_SERVER_SVG} width={132} height={64} />
           </View>
@@ -153,13 +169,15 @@ export function AddServerPopup({
             style={styles.cancelBtn}
             onPress={step === 'host' ? handleClose : () => setStep('host')}
             disabled={loading}
+            accessibilityRole="button"
+            accessibilityLabel={step === 'host' ? 'Cancel adding server' : 'Back to host step'}
           >
             <Text style={styles.cancelText}>
               {step === 'host' ? 'Cancel' : 'Back'}
             </Text>
           </TouchableOpacity>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -175,15 +193,17 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: '#FFFFFF',
     borderRadius: 34,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(0,0,0,0.08)',
     paddingHorizontal: 22,
     paddingTop: 28,
     paddingBottom: 20,
     alignItems: 'stretch',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.16,
-    shadowRadius: 28,
-    elevation: 14,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.08,
+    shadowRadius: 20,
+    elevation: 10,
   },
   iconWrap: {
     alignItems: 'center',
@@ -248,7 +268,9 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   cancelBtn: {
-    paddingVertical: 14,
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingVertical: 10,
     alignItems: 'center',
   },
   cancelText: {
