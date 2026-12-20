@@ -10,6 +10,8 @@ final class LiquidGlassView: UIView {
   private let effectView = UIVisualEffectView()
   private let specularBorder = CAShapeLayer()
   private let fallbackSheen = CAGradientLayer()
+  private let topEdgeGlow = CAGradientLayer()
+  private let rimMask = CAShapeLayer()
 
   @objc var cornerRadius: CGFloat = 24 {
     didSet {
@@ -52,15 +54,26 @@ final class LiquidGlassView: UIView {
     ])
 
     specularBorder.fillColor = UIColor.clear.cgColor
-    specularBorder.strokeColor = UIColor.white.withAlphaComponent(0.65).cgColor
-    specularBorder.lineWidth = 1.0
+    specularBorder.strokeColor = UIColor.white.withAlphaComponent(0.85).cgColor
+    specularBorder.lineWidth = 1.5
     layer.addSublayer(specularBorder)
+
+    // Top-edge specular line: the bright bevel that makes frosted glass read as glass.
+    topEdgeGlow.frame = CGRect(x: 0, y: 0, width: 1, height: 1)
+    topEdgeGlow.startPoint = CGPoint(x: 0, y: 0)
+    topEdgeGlow.endPoint = CGPoint(x: 0, y: 1)
+    topEdgeGlow.colors = [
+      UIColor.white.withAlphaComponent(0.9).cgColor,
+      UIColor.white.withAlphaComponent(0.0).cgColor,
+    ]
+    topEdgeGlow.mask = rimMask
+    layer.addSublayer(topEdgeGlow)
 
     // Diagonal highlight so the fallback material reads as glass on light surfaces.
     fallbackSheen.colors = [
-      UIColor.white.withAlphaComponent(0.58).cgColor,
-      UIColor.white.withAlphaComponent(0.10).cgColor,
-      UIColor.white.withAlphaComponent(0.40).cgColor,
+      UIColor.white.withAlphaComponent(0.62).cgColor,
+      UIColor.white.withAlphaComponent(0.08).cgColor,
+      UIColor.white.withAlphaComponent(0.42).cgColor,
     ]
     fallbackSheen.locations = [0.0, 0.55, 1.0]
     fallbackSheen.startPoint = CGPoint(x: 0.08, y: 0.0)
@@ -74,11 +87,22 @@ final class LiquidGlassView: UIView {
     super.layoutSubviews()
     let radius = min(cornerRadius, min(bounds.width, bounds.height) / 2)
     layer.cornerRadius = radius
+    layer.shadowPath = UIBezierPath(
+      roundedRect: bounds,
+      cornerRadius: radius
+    ).cgPath
     effectView.layer.cornerRadius = radius
     fallbackSheen.frame = bounds
     specularBorder.frame = bounds
     specularBorder.path = UIBezierPath(
-      roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5),
+      roundedRect: bounds.insetBy(dx: 0.75, dy: 0.75),
+      cornerRadius: max(0, radius - 0.75)
+    ).cgPath
+    topEdgeGlow.frame = bounds
+    // The glow band covers the top 22% of the pill, masked to the rounded shape.
+    rimMask.frame = bounds
+    rimMask.path = UIBezierPath(
+      roundedRect: bounds,
       cornerRadius: radius
     ).cgPath
   }
@@ -114,15 +138,24 @@ final class LiquidGlassView: UIView {
       effectView.backgroundColor = .clear
       specularBorder.isHidden = true
       fallbackSheen.isHidden = true
+      topEdgeGlow.isHidden = true
+      layer.shadowOpacity = 0
       return
     }
+    // Pre-iOS 26 fallback: frosted material with a lit rim and soft shadow so it
+    // is clearly visible even over a white background.
     let isFullBleed = (cornerRadius == 0)
     specularBorder.isHidden = isFullBleed
     fallbackSheen.isHidden = isFullBleed
-    effectView.effect = UIBlurEffect(style: .systemUltraThinMaterialLight)
+    topEdgeGlow.isHidden = isFullBleed
+    layer.shadowColor = UIColor.black.cgColor
+    layer.shadowOpacity = isFullBleed ? 0 : 0.12
+    layer.shadowRadius = 12
+    layer.shadowOffset = CGSize(width: 0, height: 5)
+    effectView.effect = UIBlurEffect(style: .systemThinMaterialLight)
     effectView.backgroundColor =
       (glassStyle == "clear")
-        ? UIColor.white.withAlphaComponent(0.18)
-        : UIColor(red: 0.93, green: 0.95, blue: 1.0, alpha: 0.44)
+        ? UIColor.white.withAlphaComponent(0.20)
+        : UIColor(red: 0.94, green: 0.96, blue: 1.0, alpha: 0.50)
   }
 }
