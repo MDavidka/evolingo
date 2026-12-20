@@ -1132,3 +1132,54 @@ export async function clearOrbSessions(serverId?: string): Promise<OrbBackendSta
   );
   return res.state;
 }
+
+/**
+ * Re-attaches to an already-running Orb coder run on the server when the user
+ * leaves a chat and reopens it. Fetches the latest server snapshot immediately
+ * and continues polling/streaming until completion.
+ */
+export function attachToOrbRun(
+  runId: string,
+  callbacks: {
+    onUpdate?: (run: OrbCoderRunSnapshot) => void;
+    onDone?: (
+      run: OrbCoderRunSnapshot,
+      session: OrbSessionRecord | null,
+      state: OrbBackendState | null
+    ) => void;
+    onError?: (message: string) => void;
+  },
+  baseUrlOverride?: string
+): { close: () => void } {
+  let closed = false;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+
+  const poll = async () => {
+    if (closed) return;
+    try {
+      const res = await pollOrbCoderRun(runId, baseUrlOverride);
+      if (closed) return;
+      callbacks.onUpdate?.(res.run);
+      if (res.run.status !== 'running') {
+        callbacks.onDone?.(res.run, res.session ?? null, res.state ?? null);
+        return;
+      }
+      timer = setTimeout(() => void poll(), 900);
+    } catch (err) {
+      if (closed) return;
+      callbacks.onError?.(err instanceof Error ? err.message : 'Unable to resume stream');
+    }
+  };
+
+  void poll();
+
+  return {
+    close: () => {
+      closed = true;
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    },
+  };
+}
