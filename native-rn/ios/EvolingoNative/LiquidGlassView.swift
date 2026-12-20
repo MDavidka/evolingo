@@ -1,17 +1,19 @@
 import UIKit
 
 /// Native iOS Liquid Glass view.
-/// Dynamically instantiates UIKit's `UIGlassEffect` at runtime on iOS 26+ (even when
-/// compiled with Xcode 16), and falls back to `UIBlurEffect(.systemUltraThinMaterialLight)`
-/// on earlier iOS versions.
+/// Dynamically instantiates UIKit's `UIGlassEffect` at runtime on iOS 26+ and adds
+/// a crisp translucent glass fallback (`UIBlurEffect(.systemUltraThinMaterialLight)` +
+/// specular highlight border) so glass chrome is always visibly distinct.
 @objc(LiquidGlassView)
 final class LiquidGlassView: UIView {
   private let effectView = UIVisualEffectView()
+  private let specularBorder = CAShapeLayer()
 
   @objc var cornerRadius: CGFloat = 24 {
     didSet {
       layer.cornerRadius = cornerRadius
       effectView.layer.cornerRadius = cornerRadius
+      setNeedsLayout()
     }
   }
 
@@ -46,7 +48,25 @@ final class LiquidGlassView: UIView {
       effectView.leadingAnchor.constraint(equalTo: leadingAnchor),
       effectView.trailingAnchor.constraint(equalTo: trailingAnchor),
     ])
+
+    specularBorder.fillColor = UIColor.clear.cgColor
+    specularBorder.strokeColor = UIColor.white.withAlphaComponent(0.65).cgColor
+    specularBorder.lineWidth = 1.0
+    layer.addSublayer(specularBorder)
+
     updateEffect()
+  }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    let radius = min(cornerRadius, min(bounds.width, bounds.height) / 2)
+    layer.cornerRadius = radius
+    effectView.layer.cornerRadius = radius
+    specularBorder.frame = bounds
+    specularBorder.path = UIBezierPath(
+      roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5),
+      cornerRadius: radius
+    ).cgPath
   }
 
   override func didAddSubview(_ subview: UIView) {
@@ -76,8 +96,15 @@ final class LiquidGlassView: UIView {
   private func updateEffect() {
     if let glass = makeRuntimeGlassEffect() {
       effectView.effect = glass
+      effectView.backgroundColor = .clear
+      specularBorder.isHidden = true
       return
     }
+    specularBorder.isHidden = (cornerRadius == 0)
     effectView.effect = UIBlurEffect(style: .systemUltraThinMaterialLight)
+    effectView.backgroundColor =
+      (glassStyle == "clear")
+        ? UIColor.white.withAlphaComponent(0.18)
+        : UIColor.white.withAlphaComponent(0.32)
   }
 }

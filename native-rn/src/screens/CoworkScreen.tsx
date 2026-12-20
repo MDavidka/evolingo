@@ -15,6 +15,8 @@ import {
   View,
 } from 'react-native';
 import { launchImageLibraryAsync } from '../native/imagePicker';
+import { OrbConnectionsSheet } from '../components/OrbConnectionsSheet';
+import { OrbFullTerminalModal } from '../components/OrbFullTerminalModal';
 import Animated, {
   FadeIn,
   FadeInDown,
@@ -439,6 +441,11 @@ export const CoworkScreen: React.FC<CoworkScreenProps> = ({
   const [orbSettingsOpen, setOrbSettingsOpen] = useState(false);
   const [quickSheetOpen, setQuickSheetOpen] = useState(false);
   const [terminalOpen, setTerminalOpen] = useState(false);
+  const [fullTerminalOpen, setFullTerminalOpen] = useState(false);
+  const [fullTerminalOutput, setFullTerminalOutput] = useState('');
+  const [fullTerminalBusy, setFullTerminalBusy] = useState(false);
+  const [connectionsOpen, setConnectionsOpen] = useState(false);
+  const [orbPermissionMode, setOrbPermissionMode] = useState<'ask' | 'auto' | 'full'>('ask');
   const [orbImage, setOrbImage] = useState<{ uri: string; name: string } | null>(null);
   const [terminalReturnToSettings, setTerminalReturnToSettings] = useState(false);
 
@@ -1713,6 +1720,55 @@ export const CoworkScreen: React.FC<CoworkScreenProps> = ({
             </Pressable>
           </View>
         )}
+        <View style={styles.orbControlStrip}>
+          <Pressable
+            onPress={() => {
+              fireHaptic('tap');
+              setOrbPermissionMode((m) => (m === 'ask' ? 'auto' : m === 'auto' ? 'full' : 'ask'));
+            }}
+            style={styles.orbControlChip}
+            accessibilityLabel="Toggle permission mode"
+          >
+            <Text style={styles.orbShieldText}>
+              {orbPermissionMode === 'ask' ? '🛡 Ask' : orbPermissionMode === 'auto' ? '🛡 Auto' : '🛡 Full'}
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={handlePressModel}
+            style={styles.orbControlChip}
+            accessibilityLabel="Select model"
+          >
+            <Text style={styles.orbModelText} numberOfLines={1}>
+              ⚡ {coderModel || 'Default'}
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => {
+              fireHaptic('tap');
+              setConnectionsOpen(true);
+            }}
+            style={styles.orbControlChip}
+            accessibilityLabel="Manage connections"
+          >
+            <Text style={styles.orbControlLinkText} numberOfLines={1}>
+              🖥 {activeServer ? activeServer.label || activeServer.host : 'Devices'}
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => {
+              fireHaptic('tap');
+              if (!activeServer) {
+                setAddServerOpen(true);
+                return;
+              }
+              setFullTerminalOpen(true);
+            }}
+            style={styles.orbControlChip}
+            accessibilityLabel="Open full terminal"
+          >
+            <Text style={styles.orbControlLinkText}>&gt;_</Text>
+          </Pressable>
+        </View>
         <LiquidGlassComposer
           variant="orb"
           modelLabel={activeCoder ? coderModel ?? 'Default' : undefined}
@@ -1749,7 +1805,11 @@ export const CoworkScreen: React.FC<CoworkScreenProps> = ({
               },
               {
                 text: 'Open terminal',
-                onPress: () => openTerminalFromHome(),
+                onPress: () => setFullTerminalOpen(true),
+              },
+              {
+                text: 'Connections / Servers',
+                onPress: () => setConnectionsOpen(true),
               },
               {
                 text: 'Quick settings',
@@ -1821,6 +1881,43 @@ export const CoworkScreen: React.FC<CoworkScreenProps> = ({
         insetsTop={insets.top}
         hapticsEnabled={hapticsEnabled}
         hapticsProfile={hapticsProfile}
+      />
+
+      <OrbConnectionsSheet
+        visible={connectionsOpen}
+        servers={state.servers}
+        activeServerId={activeServer?.id ?? null}
+        onClose={() => setConnectionsOpen(false)}
+        onSelectServer={(serverId) => {
+          void activateServer(serverId).then((res) => setState(res.state)).catch(() => {});
+          setConnectionsOpen(false);
+        }}
+        onAddConnection={() => setAddServerOpen(true)}
+      />
+
+      <OrbFullTerminalModal
+        visible={fullTerminalOpen && Boolean(activeServer)}
+        serverName={activeServer?.label || activeServer?.host || 'Server'}
+        serverHost={activeServer?.host || ''}
+        output={fullTerminalOutput}
+        busy={fullTerminalBusy}
+        onClose={() => setFullTerminalOpen(false)}
+        onClear={() => setFullTerminalOutput('')}
+        onSendCommand={(cmd) => {
+          if (!activeServer) return;
+          setFullTerminalBusy(true);
+          setFullTerminalOutput((prev) => `${prev}${prev ? '\n' : ''}❯ ${cmd}\n`);
+          void runTerminal(activeServer.id, cmd)
+            .then((res) => {
+              if (res.output) {
+                setFullTerminalOutput((prev) => `${prev}${res.output}\n`);
+              }
+            })
+            .catch((err) => {
+              setFullTerminalOutput((prev) => `${prev}Error: ${err instanceof Error ? err.message : String(err)}\n`);
+            })
+            .finally(() => setFullTerminalBusy(false));
+        }}
       />
 
       <AddServerModal
@@ -6598,5 +6695,38 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     color: '#18181B',
+  },
+  orbControlStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginHorizontal: 16,
+    marginBottom: 6,
+  },
+  orbControlChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.85)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(0,0,0,0.09)',
+  },
+  orbShieldText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#D97706',
+  },
+  orbModelText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#18181B',
+    maxWidth: 130,
+  },
+  orbControlLinkText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#52525B',
+    maxWidth: 120,
   },
 });
