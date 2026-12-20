@@ -2,9 +2,10 @@ import ObjectiveC
 import UIKit
 
 /// Native iOS Liquid Glass view.
-/// Dynamically instantiates UIKit's `UIGlassEffect` at runtime on iOS 26+ and adds
-/// a crisp translucent glass fallback (`UIBlurEffect(.systemUltraThinMaterialLight)` +
-/// specular highlight border) so glass chrome is always visibly distinct.
+/// On iOS 26+ instantiates UIKit's `UIGlassEffect` at runtime and shapes it with
+/// `UIGlassEffect`'s real API surface: `+effectWithStyle:`, `tintColor`, and
+/// `UIView.cornerConfiguration` (glass ignores `layer.cornerRadius`). Earlier
+/// iOS gets a visibly frosted fallback material.
 @objc(LiquidGlassView)
 final class LiquidGlassView: UIView {
   private let effectView = UIVisualEffectView()
@@ -12,6 +13,7 @@ final class LiquidGlassView: UIView {
   private let fallbackSheen = CAGradientLayer()
   private let topEdgeGlow = CAGradientLayer()
   private let rimMask = CAShapeLayer()
+  private var usesNativeGlass = false
 
   @objc var cornerRadius: CGFloat = 24 {
     didSet {
@@ -39,9 +41,8 @@ final class LiquidGlassView: UIView {
 
   private func commonInit() {
     backgroundColor = .clear
-    clipsToBounds = true
+    clipsToBounds = false
     layer.cornerCurve = .continuous
-    effectView.clipsToBounds = true
     effectView.layer.cornerCurve = .continuous
     effectView.isUserInteractionEnabled = false
     effectView.translatesAutoresizingMaskIntoConstraints = false
@@ -59,7 +60,6 @@ final class LiquidGlassView: UIView {
     layer.addSublayer(specularBorder)
 
     // Top-edge specular line: the bright bevel that makes frosted glass read as glass.
-    topEdgeGlow.frame = CGRect(x: 0, y: 0, width: 1, height: 1)
     topEdgeGlow.startPoint = CGPoint(x: 0, y: 0)
     topEdgeGlow.endPoint = CGPoint(x: 0, y: 1)
     topEdgeGlow.colors = [
@@ -99,12 +99,15 @@ final class LiquidGlassView: UIView {
       cornerRadius: max(0, radius - 0.75)
     ).cgPath
     topEdgeGlow.frame = bounds
-    // The glow band covers the top 22% of the pill, masked to the rounded shape.
     rimMask.frame = bounds
     rimMask.path = UIBezierPath(
       roundedRect: bounds,
       cornerRadius: radius
     ).cgPath
+
+    if usesNativeGlass {
+      applyGlassCornerConfiguration(radius: radius)
+    }
   }
 
   override func didAddSubview(_ subview: UIView) {
@@ -113,6 +116,8 @@ final class LiquidGlassView: UIView {
       sendSubviewToBack(effectView)
     }
   }
+
+  // MARK: - Runtime Liquid Glass (iOS 26+)
 
   private func makeRuntimeGlassEffect() -> UIVisualEffect? {
     // +effectWithStyle: is the only initializer that resolves the glass material;
@@ -129,19 +134,66 @@ final class LiquidGlassView: UIView {
     let styleValue = (glassStyle == "clear") ? 1 : 0
     typealias EffectMethod = @convention(c) (AnyClass, Selector, Int) -> Unmanaged<UIVisualEffect>?
     let fn = unsafeBitCast(method_getImplementation(method), to: EffectMethod.self)
-    return fn(glassClass, selector, styleValue)?.takeUnretainedValue()
+    guard let effect = fn(glassClass, selector, styleValue)?.takeUnretainedValue() else {
+      return nil
+    }
+    // Subtle cool tint keeps the material visible over a white canvas.
+    if effect.responds(to: NSSelectorFromString("setTintColor:")) {
+      effect.setValue(
+        UIColor(red: 0.82, green: 0.86, blue: 0.95, alpha: 0.30),
+        forKey: "tintColor"
+      )
+    }
+    return effect
+  }
+
+  /// On iOS 26+ the glass material is shaped by `UIView.cornerConfiguration`,
+  /// not `layer.cornerRadius`; without this the glass draws as a full-bleed slab.
+  private func applyGlassCornerConfiguration(radius: CGFloat) {
+    guard
+      let radiusClass = NSClassFromString("UICornerRadius"),
+      let configClass = NSClassFromString("UICornerConfiguration")
+    else {
+      return
+    }
+    let fixedSel = NSSelectorFromString("fixedRadius:")
+    guard let fixedMethod = class_getClassMethod(radiusClass, fixedSel) else {
+      return
+    }
+    typealias RadiusMethod = @convention(c) (AnyClass, Selector, CGFloat) -> Unmanaged<AnyObject>
+    let fixedFn = unsafeBitCast(method_getImplementation(fixedMethod), to: RadiusMethod.self)
+    let cornerRadiusObj = fixedFn(radiusClass, fixedSel, radius).takeUnretainedValue()
+
+    let configSel = NSSelectorFromString("configurationWithUniformRadius:")
+    guard let configMethod = class_getClassMethod(configClass, configSel) else {
+      return
+    }
+    typealias ConfigMethod = @convention(c) (AnyClass, Selector, AnyObject) -> Unmanaged<AnyObject>
+    let configFn = unsafeBitCast(method_getImplementation(configMethod), to: ConfigMethod.self)
+    let config = configFn(configClass, configSel, cornerRadiusObj).takeUnretainedValue()
+
+    if effectView.responds(to: NSSelectorFromString("setCornerConfiguration:")) {
+      effectView.setValue(config, forKey: "cornerConfiguration")
+    }
   }
 
   private func updateEffect() {
     if let glass = makeRuntimeGlassEffect() {
+      usesNativeGlass = true
       effectView.effect = glass
       effectView.backgroundColor = .clear
       specularBorder.isHidden = true
       fallbackSheen.isHidden = true
       topEdgeGlow.isHidden = true
-      layer.shadowOpacity = 0
+      // Soft ambient shadow separates the glass capsule from the content.
+      layer.shadowColor = UIColor.black.cgColor
+      layer.shadowOpacity = (cornerRadius == 0) ? 0 : 0.10
+      layer.shadowRadius = 14
+      layer.shadowOffset = CGSize(width: 0, height: 6)
+      setNeedsLayout()
       return
     }
+    usesNativeGlass = false
     // Pre-iOS 26 fallback: frosted material with a lit rim and soft shadow so it
     // is clearly visible even over a white background.
     let isFullBleed = (cornerRadius == 0)
