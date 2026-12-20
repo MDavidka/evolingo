@@ -6,6 +6,7 @@ export interface OrbServerRecord {
   id: string;
   providerId: ServerProviderId | 'other';
   providerName: string;
+  label?: string;
   host: string;
   port: number;
   username: string;

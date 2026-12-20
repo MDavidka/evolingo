@@ -1,3 +1,4 @@
+import ObjectiveC
 import UIKit
 
 /// Native iOS Liquid Glass view.
@@ -8,6 +9,7 @@ import UIKit
 final class LiquidGlassView: UIView {
   private let effectView = UIVisualEffectView()
   private let specularBorder = CAShapeLayer()
+  private let fallbackSheen = CAGradientLayer()
 
   @objc var cornerRadius: CGFloat = 24 {
     didSet {
@@ -54,6 +56,17 @@ final class LiquidGlassView: UIView {
     specularBorder.lineWidth = 1.0
     layer.addSublayer(specularBorder)
 
+    // Diagonal highlight so the fallback material reads as glass on light surfaces.
+    fallbackSheen.colors = [
+      UIColor.white.withAlphaComponent(0.58).cgColor,
+      UIColor.white.withAlphaComponent(0.10).cgColor,
+      UIColor.white.withAlphaComponent(0.40).cgColor,
+    ]
+    fallbackSheen.locations = [0.0, 0.55, 1.0]
+    fallbackSheen.startPoint = CGPoint(x: 0.08, y: 0.0)
+    fallbackSheen.endPoint = CGPoint(x: 0.92, y: 1.0)
+    layer.addSublayer(fallbackSheen)
+
     updateEffect()
   }
 
@@ -62,6 +75,7 @@ final class LiquidGlassView: UIView {
     let radius = min(cornerRadius, min(bounds.width, bounds.height) / 2)
     layer.cornerRadius = radius
     effectView.layer.cornerRadius = radius
+    fallbackSheen.frame = bounds
     specularBorder.frame = bounds
     specularBorder.path = UIBezierPath(
       roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5),
@@ -77,20 +91,21 @@ final class LiquidGlassView: UIView {
   }
 
   private func makeRuntimeGlassEffect() -> UIVisualEffect? {
-    guard let glassClass = NSClassFromString("UIGlassEffect") as? NSObject.Type else {
+    // +effectWithStyle: is the only initializer that resolves the glass material;
+    // a bare -init leaves it unresolved. Look up the class method explicitly
+    // because NSObject.Type's method(for:) only resolves instance methods.
+    guard let glassClass = NSClassFromString("UIGlassEffect") else {
       return nil
     }
     let selector = NSSelectorFromString("effectWithStyle:")
-    if glassClass.responds(to: selector) {
-      let styleValue: Int = (glassStyle == "clear") ? 1 : 0
-      typealias EffectMethod = @convention(c) (AnyClass, Selector, Int) -> Unmanaged<UIVisualEffect>?
-      let imp = glassClass.method(for: selector)
-      let fn = unsafeBitCast(imp, to: EffectMethod.self)
-      if let effect = fn(glassClass, selector, styleValue)?.takeUnretainedValue() {
-        return effect
-      }
+    guard let method = class_getClassMethod(glassClass, selector) else {
+      return nil
     }
-    return glassClass.init() as? UIVisualEffect
+    // UIGlassEffectStyle: regular = 0, clear = 1.
+    let styleValue = (glassStyle == "clear") ? 1 : 0
+    typealias EffectMethod = @convention(c) (AnyClass, Selector, Int) -> Unmanaged<UIVisualEffect>?
+    let fn = unsafeBitCast(method_getImplementation(method), to: EffectMethod.self)
+    return fn(glassClass, selector, styleValue)?.takeUnretainedValue()
   }
 
   private func updateEffect() {
@@ -98,13 +113,16 @@ final class LiquidGlassView: UIView {
       effectView.effect = glass
       effectView.backgroundColor = .clear
       specularBorder.isHidden = true
+      fallbackSheen.isHidden = true
       return
     }
-    specularBorder.isHidden = (cornerRadius == 0)
+    let isFullBleed = (cornerRadius == 0)
+    specularBorder.isHidden = isFullBleed
+    fallbackSheen.isHidden = isFullBleed
     effectView.effect = UIBlurEffect(style: .systemUltraThinMaterialLight)
     effectView.backgroundColor =
       (glassStyle == "clear")
         ? UIColor.white.withAlphaComponent(0.18)
-        : UIColor.white.withAlphaComponent(0.32)
+        : UIColor(red: 0.93, green: 0.95, blue: 1.0, alpha: 0.44)
   }
 }

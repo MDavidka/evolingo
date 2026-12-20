@@ -46,8 +46,8 @@ export function OrbFullTerminalModal({
   const [input, setInput] = useState('');
   const [ctrlActive, setCtrlActive] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const inputRef = useRef<TextInput>(null);
-  const scrollRef = useRef<ScrollView>(null);
+  const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   const submit = () => {
     const cmd = input;

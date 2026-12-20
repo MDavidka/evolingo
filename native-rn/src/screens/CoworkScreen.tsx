@@ -1885,11 +1885,13 @@ export const CoworkScreen: React.FC<CoworkScreenProps> = ({
 
       <OrbConnectionsSheet
         visible={connectionsOpen}
-        servers={state.servers}
+        servers={orbState.servers}
         activeServerId={activeServer?.id ?? null}
         onClose={() => setConnectionsOpen(false)}
         onSelectServer={(serverId) => {
-          void activateServer(serverId).then((res) => setState(res.state)).catch(() => {});
+          void activateServer(serverId)
+            .then((next) => setOrbState(next))
+            .catch(() => {});
           setConnectionsOpen(false);
         }}
         onAddConnection={() => setAddServerOpen(true)}
