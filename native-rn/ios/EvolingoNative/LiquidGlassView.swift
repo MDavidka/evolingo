@@ -117,12 +117,19 @@ final class LiquidGlassView: UIView {
     }
   }
 
-  // MARK: - Runtime Liquid Glass (iOS 26+)
+  // MARK: - Liquid Glass (iOS 26+)
+
+  @available(iOS 26.0, *)
+  private func makeDirectGlassEffect() -> UIVisualEffect {
+    let style: UIGlassEffect.Style = (glassStyle == "clear") ? .clear : .regular
+    let glass = UIGlassEffect(style: style)
+    // Subtle cool tint keeps the material visible over a white canvas.
+    glass.tintColor = UIColor(red: 0.82, green: 0.86, blue: 0.95, alpha: 0.30)
+    return glass
+  }
 
   private func makeRuntimeGlassEffect() -> UIVisualEffect? {
-    // +effectWithStyle: is the only initializer that resolves the glass material;
-    // a bare -init leaves it unresolved. Look up the class method explicitly
-    // because NSObject.Type's method(for:) only resolves instance methods.
+    // Compiled against a pre-iOS 26 SDK: resolve +effectWithStyle: at runtime.
     guard let glassClass = NSClassFromString("UIGlassEffect") else {
       return nil
     }
@@ -137,7 +144,6 @@ final class LiquidGlassView: UIView {
     guard let effect = fn(glassClass, selector, styleValue)?.takeUnretainedValue() else {
       return nil
     }
-    // Subtle cool tint keeps the material visible over a white canvas.
     if effect.responds(to: NSSelectorFromString("setTintColor:")) {
       effect.setValue(
         UIColor(red: 0.82, green: 0.86, blue: 0.95, alpha: 0.30),
@@ -178,7 +184,13 @@ final class LiquidGlassView: UIView {
   }
 
   private func updateEffect() {
-    if let glass = makeRuntimeGlassEffect() {
+    let nativeGlass: UIVisualEffect?
+    if #available(iOS 26.0, *) {
+      nativeGlass = makeDirectGlassEffect()
+    } else {
+      nativeGlass = makeRuntimeGlassEffect()
+    }
+    if let glass = nativeGlass {
       usesNativeGlass = true
       effectView.effect = glass
       effectView.backgroundColor = .clear
